@@ -32,3 +32,7 @@ for (const dependency of ['@openchamber/sdk', '@inode64/ui-spec', 'yaml', 'ajv',
   notices.push(dependency, await readFile(`node_modules/${dependency}/LICENSE`, 'utf8'));
 }
 await writeFile('dist/NOTICE', notices.join('\n\n'));
+
+// OpenChamber loads Git installs from the repository root without running npm.
+await cp('dist/panel/main.js', 'panel/main.js');
+await cp('dist/NOTICE', 'NOTICE');
