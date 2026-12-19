@@ -1,0 +1,40 @@
+{
+  "name": "@inode64/openchamber-ui-spec",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Review UI Spec annotations and add selected UI changes to an OpenChamber chat draft.",
+  "license": "MIT",
+  "type": "module",
+  "repository": "github:inode64/openchamber-ui-spec",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "esbuild node_modules/@openchamber/sdk/scripts/check-guest.ts --bundle --platform=node --format=esm --outfile=generated/check.mjs && node generated/check.mjs dist",
+    "test": "npm run build && npm run check && node --test",
+    "bundle": "npm test && cd dist && zip -q -FS ../openchamber-ui-spec.zip package.json panel/index.html panel/main.js panel/style.css LICENSE NOTICE"
+  },
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": {
+      "openchamber": ">=2.11.0"
+    },
+    "id": "ui-spec",
+    "name": "UI Spec",
+    "icon": "focus-3",
+    "contributes": {
+      "panel": {
+        "entry": "panel/index.html"
+      },
+      "attach": "dialog",
+      "capabilities": [
+        "files"
+      ]
+    }
+  },
+  "devDependencies": {
+    "@inode64/ui-spec": "1.0.0",
+    "@openchamber/sdk": "2.11.0",
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "yaml": "2.9.1"
+  }
+}

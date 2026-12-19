@@ -1,0 +1,34 @@
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { build } from 'esbuild';
+import Ajv from 'ajv/dist/2020.js';
+import standalone from 'ajv/dist/standalone/index.js';
+import schema from '@inode64/ui-spec/schema.json' with { type: 'json' };
+import pkg from './package.json' with { type: 'json' };
+
+// The sandbox disallows runtime compilation. Ship a validator for the upstream schema.
+const ajv = new Ajv({ code: { source: true }, ownProperties: true });
+await mkdir('generated', { recursive: true });
+await writeFile('generated/validate.cjs', standalone(ajv, ajv.compile(schema)));
+
+await mkdir('dist/panel', { recursive: true });
+for (const file of ['index.html', 'style.css']) await cp(`panel/${file}`, `dist/panel/${file}`);
+await build({
+  entryPoints: ['src/panel.js'],
+  outfile: 'dist/panel/main.js',
+  platform: 'browser',
+  format: 'iife',
+  target: 'es2022',
+  bundle: true,
+  minify: true
+});
+const { name, version, description, license, repository, openchamber } = pkg;
+await writeFile(
+  'dist/package.json',
+  `${JSON.stringify({ name, version, description, license, repository, openchamber }, null, 2)}\n`
+);
+await cp('LICENSE', 'dist/LICENSE');
+const notices = [];
+for (const dependency of ['@openchamber/sdk', '@inode64/ui-spec', 'yaml', 'ajv', 'fast-deep-equal', 'zod']) {
+  notices.push(dependency, await readFile(`node_modules/${dependency}/LICENSE`, 'utf8'));
+}
+await writeFile('dist/NOTICE', notices.join('\n\n'));

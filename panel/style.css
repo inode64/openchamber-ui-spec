@@ -1,0 +1,51 @@
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+:root { font: 14px/1.45 system-ui; color-scheme: light dark }
+body {
+  margin: 0; height: 100dvh; display: flex; flex-direction: column;
+  color: var(--oc-fg); background: var(--oc-bg);
+  --line: 1px solid var(--oc-border);
+  --round: var(--oc-radius, 7px);
+}
+header, .row, nav, button { display: flex; align-items: center; gap: .55rem }
+header { padding: .65rem 1rem .45rem }
+svg { width: 1.15rem; height: 1.15rem; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+.logo { color: var(--oc-primary-text); width: 1.4rem; height: 1.4rem }
+#project { flex: 1; text-align: right; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#project, .caption, #status, small { color: var(--oc-muted); font-size: .88rem }
+button, select, textarea {
+  color: inherit; background: transparent; padding: .48rem .7rem;
+  font: inherit; border: var(--line); border-radius: var(--round);
+}
+button, select, summary, .task, input { cursor: pointer }
+button { justify-content: center; font-weight: 500; min-height: 2.3rem }
+button:hover:not(:disabled), .task:hover { background: var(--oc-hover) }
+button:disabled { opacity: .48; cursor: default }
+:focus-visible { outline: 2px solid var(--oc-focus); outline-offset: 1px }
+#refresh, .link { border: 0; padding: .35rem; min-height: 2rem }
+.link { font-size: .9rem; color: var(--oc-primary-text) }
+nav { margin: .25rem 1rem .6rem; padding: 3px; border-radius: var(--round); gap: 2px; background: var(--oc-muted-surface) }
+nav button { flex: 1; border-color: transparent; color: var(--oc-muted); min-height: 2rem; padding: .3rem }
+nav button[aria-pressed=true] { background: var(--oc-elevated); border: var(--line); color: var(--oc-fg) }
+main { flex: 1; padding: .4rem 1rem 1rem; overflow: auto; overflow-wrap: anywhere }
+select, textarea { display: block; width: 100%; margin-top: .35rem; background: var(--oc-elevated) }
+select, code, textarea, pre { font-family: var(--oc-mono, monospace); font-size: .92em }
+textarea { resize: vertical; min-height: 9rem }
+#issues, #empty { white-space: pre-line; padding: 1rem; background: var(--oc-muted-surface); border-radius: var(--round); margin-bottom: .6rem }
+#issues, #status.error { color: var(--oc-error-text) }
+.row { justify-content: space-between }
+#picker > .row { margin: .6rem 0 .4rem }
+article { border: var(--line); border-radius: var(--round); margin-bottom: .75rem; overflow: hidden }
+h3 { margin: 0; font-size: 1rem; padding: .65rem .75rem; background: var(--oc-muted-surface) }
+h3 small { display: block; font-weight: 400; margin-top: .15rem }
+.task { display: flex; gap: .6rem; align-items: flex-start; padding: .75rem; border-top: var(--line) }
+.task input { flex-shrink: 0; width: 1rem; height: 1rem; margin: .2rem 0 0; accent-color: var(--oc-primary) }
+.task small { display: block; color: var(--oc-primary-text); font-weight: 600; margin-bottom: .15rem }
+.task div { min-width: 0; white-space: pre-wrap }
+.task del { color: var(--oc-muted) }
+summary { color: var(--oc-primary-text); padding: .4rem 0 }
+pre { white-space: pre-wrap; margin: .3rem 0; padding: .7rem; background: var(--oc-muted-surface); border-radius: var(--round) }
+footer { border-top: var(--line); padding: .75rem 1rem 1rem }
+#status { margin-bottom: .55rem; overflow-wrap: anywhere }
+button.primary { flex: 1; color: var(--oc-primary-fg); background: var(--oc-primary); border-color: transparent }
+button.primary:hover:not(:disabled) { background: var(--oc-primary); filter: brightness(.92) }

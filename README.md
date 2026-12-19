@@ -1,0 +1,52 @@
+# UI Spec for OpenChamber
+
+Review [UI Spec](https://github.com/inode64/ui-spec) annotations in OpenChamber, choose individual changes and append them to the current chat draft. The panel and the chat attachment dialog support English and Spanish.
+
+## Install
+
+1. In OpenChamber 2.11.0 or later, go to **Settings → Extensions → Add**.
+2. Select `openchamber-ui-spec.zip`. For local development you can select the built `dist/` folder on the OpenChamber server.
+3. Approve access to project files and open **UI Spec** from the side panel or the chat **+** menu.
+
+The source checkout needs a build before installation. To create the ZIP, use Node.js 22.12 or later, npm and Info-ZIP in this repository.
+
+```sh
+npm ci
+npm run bundle
+```
+
+The build generates a validator from the UI Spec v1 schema and bundles the panel for the [OpenChamber sandbox](https://docs.openchamber.dev/sdk/). The installed extension runs without a CLI, background service or API key.
+
+## From the browser to a chat
+
+Start your application. From its project root, launch the UI Spec inspector with a trusted URL.
+
+```sh
+npx @inode64/ui-spec --uv open http://localhost:8080
+```
+
+The inspector requires Chromium or Chrome for Testing. Use `--uv` with [uv](https://docs.astral.sh/uv/) installed, or omit it with Python 3.10+ and PyYAML 6 available.
+
+1. Select an element in the inspector, enter a request in **Chat** and choose **Add & save**.
+2. Open the same project in OpenChamber. Open **UI Spec → Project files** or refresh the panel after saving.
+3. Choose a page. All pending Chat messages and field edits for that page and the project start selected. Uncheck any tasks you want to leave out. Changing pages or refreshing resets the selection.
+4. Expand **Preview prompt** and check the selectors, rules and changes. Choose **Add to draft** to append to existing text or **Copy** to use the prompt elsewhere. Review the draft before sending.
+
+If the browser and the OpenChamber server use different checkouts, choose **Copy prompt for this element** or **Export → Prompt for the AI** in the inspector. Use **Paste prompt** in the extension and review the pasted text.
+
+## Scope and permissions
+
+- OpenChamber groups file reads and writes under the `files` permission. This extension only lists `ui-spec/` and reads its direct `*.yaml` files in the active project. It never writes files, clears tasks or sends messages.
+- The panel lists pages with pending tasks. Shared changes from `@global.yaml` can also be reviewed separately. Matching rules and context follow the element key or selector and compatible views.
+- Invalid pages are flagged and skipped. An unreadable or invalid `@global.yaml` blocks project prompts to avoid losing shared rules. Check the files with `npx @inode64/ui-spec --uv check --pending --revisions`. The reader rejects YAML aliases and files larger than 1 MiB.
+- OpenChamber limits draft additions to 16,000 characters and clipboard copies to 32,000. Select fewer tasks or shorten pasted text if needed. Review annotations from untrusted sources before sharing them with an agent.
+
+## Verify the extension
+
+`npm test` rebuilds the panel, runs the OpenChamber SDK package checker and executes the Node tests. `npm run bundle` runs those checks before packaging.
+
+To try the ZIP with a disposable project, copy [checkout.yaml](https://github.com/inode64/ui-spec/blob/main/examples/pending/checkout.yaml) into its `ui-spec/` directory. Open that project and type a few words into the chat draft. In UI Spec, choose `/checkout`, uncheck `devices.mobile` and add the prompt. The draft should keep your words and include the Chat request and its decimal rule. The mobile change should be absent. Check that the YAML is unchanged. Open **+ → UI Spec → Paste prompt** and append a second note. The dialog should close with both additions still in the draft.
+
+## License
+
+MIT. The ZIP includes third-party licenses in `NOTICE`.

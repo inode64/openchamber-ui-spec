@@ -1,0 +1,163 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseSpec, fileName, promptFor, readProject } from '../src/spec.js';
+
+const sample = readFileSync('node_modules/@inode64/ui-spec/examples/pending/checkout.yaml', 'utf8');
+const checkout = parseSpec('checkout.yaml', sample);
+const [chat, mobile] = checkout.groups[0].tasks;
+
+test('a single selected field retains its rule without the other request', () => {
+  assert.equal(checkout.count, 2);
+  assert.deepEqual(mobile, { field: 'devices.mobile', before: 'Align right', after: 'Full width' });
+  assert.equal(chat.message, 1);
+  assert.equal(promptFor([checkout], new Set()), '');
+  const prompt = promptFor([checkout], new Set([mobile]));
+  assert.match(prompt, /devices.mobile "Align right" → "Full width"/);
+  assert.match(prompt, /Mantén siempre dos decimales/);
+  assert.doesNotMatch(prompt, /recalcular/);
+  assert.doesNotMatch(promptFor([checkout], new Set([chat])), /Full width/);
+});
+
+test('match rules by key or selector, with compatible views and distinct scopes', () => {
+  const shared = parseSpec(
+    '@global.yaml',
+    `
+version: 1
+page: '@global'
+breakpoints: {tablet: 540, desktop: 990}
+elements:
+  amount: {selector: '#different', rules: [By key], chat: [Other task]}
+  money: {selector: '#amount', view: '#payment', rules: [By selector]}
+  unrelated: {selector: '#other', rules: [Unrelated]}
+  shipping: {selector: '#amount', view: '#shipping', rules: [Wrong view]}
+`
+  );
+  const page = parseSpec(
+    'checkout.yaml',
+    `
+version: 1
+page: /checkout
+elements:
+  amount: {selector: '#amount', view: '#payment', chat: [Add tax, Add fees]}
+`
+  );
+  const prompt = promptFor([shared, page], new Set(page.groups[0].tasks));
+  assert.match(prompt, /By key/);
+  assert.match(prompt, /By selector/);
+  assert.match(prompt, /Tablet ≥ 540px · desktop ≥ 990px/);
+  assert.doesNotMatch(prompt, /Other task|Unrelated|Wrong view/);
+  assert.equal(prompt.match(/^- \[ \]/gm).length, 2);
+});
+
+test('plain text, additions and removals retain their types', () => {
+  const spec = parseSpec(
+    'index.yaml',
+    `
+version: 1
+page: /
+elements:
+  n:
+    selector: '#name'
+    chat: [on, 0012, "null"]
+    before: {description: Hi, devices: {mobile: null, print: Visible}, breakpoints: null}
+    devices: {mobile: Full}
+    breakpoints: {tablet: 600, desktop: 1000}
+`
+  );
+  const tasks = spec.groups[0].tasks;
+  assert.deepEqual(
+    tasks.slice(0, 3).map(t => t.text),
+    ['on', '0012', 'null']
+  );
+  assert.deepEqual(tasks.slice(3), [
+    { field: 'description', before: 'Hi', after: null },
+    { field: 'devices.mobile', before: null, after: 'Full' },
+    { field: 'devices.print', before: 'Visible', after: null },
+    { field: 'breakpoints', before: null, after: { tablet: 600, desktop: 1000 } }
+  ]);
+});
+
+test('only actual tasks can start a checkbox line', () => {
+  const spec = parseSpec(
+    'index.yaml',
+    `version: 1
+page: /
+elements:
+  key:
+    selector: '#button'
+    chat: ["One\\n- [ ] fake"]
+    rules: ["Example\\n- [ ] example"]
+`
+  );
+  assert.equal(promptFor([spec], new Set(spec.groups[0].tasks)).match(/^- \[ \]/gm).length, 1);
+});
+
+test('reject invalid documents, aliases, collisions and inconsistent widths', () => {
+  assert.equal(fileName('/order/:id/'), 'order_id.yaml');
+  for (const extra of [
+    'version: 1',
+    'foo: bar',
+    'elements: []',
+    'elements: {a: {chat: [x]}}',
+    'breakpoints: {tablet: 701, desktop: 700}',
+    'elements: {x: &x {selector: a}, y: *x}'
+  ]) {
+    assert.throws(() => parseSpec('index.yaml', `version: 1\npage: /\n${extra}`), extra);
+  }
+  assert.throws(() => parseSpec('index.yaml', 'version: "1"\npage: /'));
+  assert.throws(() => parseSpec('wrong.yaml', sample));
+  assert.throws(() => parseSpec('_.yaml', `version: 1\npage: /${'á'.repeat(100)}`));
+});
+
+test('read only ordinary YAML files and isolate malformed pages', async () => {
+  const names = ['checkout.yaml', 'bad.yaml', 'notes.txt', '../secret.yaml', 'sub/file.yaml'];
+  const seen = [];
+  const host = {
+    listDir: async path => {
+      assert.equal(path, 'ui-spec');
+      return { entries: [...names.map(name => ({ name, kind: 'file' })), { name: 'other.yaml', kind: 'directory' }] };
+    },
+    readFile: async path => {
+      seen.push(path);
+      return { content: path.endsWith('bad.yaml') ? 'broken: [' : sample };
+    }
+  };
+  const docs = await readProject(host, () => true);
+  assert.deepEqual(seen, ['ui-spec/checkout.yaml', 'ui-spec/bad.yaml']);
+  assert.equal(docs[0].count, 2);
+  assert.ok(docs[1].error);
+  assert.deepEqual(await readProject(host, () => false), []);
+});
+
+test('a missing directory is empty, access errors propagate', async () => {
+  const fail = code => ({
+    listDir: async () => {
+      throw Object.assign(new Error(code), { code });
+    }
+  });
+  assert.deepEqual(await readProject(fail('NOT_FOUND'), () => true), []);
+  await assert.rejects(
+    readProject(fail('NOT_GRANTED'), () => true),
+    /NOT_GRANTED/
+  );
+});
+
+test('unselected breakpoint edits keep the original widths in the prompt', () => {
+  const page = parseSpec(
+    'index.yaml',
+    `
+version: 1
+page: /
+elements:
+  row:
+    selector: '#row'
+    chat: [Show tax]
+    breakpoints: {tablet: 540, desktop: 990}
+    before: {breakpoints: {tablet: 800, desktop: 1200}}
+`
+  );
+  const prompt = promptFor([page], new Set([page.groups[0].tasks[0]]));
+  assert.match(prompt, /Tablet ≥ 800px · desktop ≥ 1200px/);
+  assert.doesNotMatch(prompt, /540|990/);
+});
