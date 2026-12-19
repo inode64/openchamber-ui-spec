@@ -4,18 +4,19 @@ Review [UI Spec](https://github.com/inode64/ui-spec) annotations in OpenChamber,
 
 ## Install
 
-1. In OpenChamber 2.11.0 or later, go to **Settings → Extensions → Add**.
-2. Select `openchamber-ui-spec.zip`. For local development you can select the built `dist/` folder on the OpenChamber server.
+1. In OpenChamber 2.11.0 or later, open **Settings → Extensions**.
+2. Paste the Git URL below and choose **Add**. Git installs can check for updates in OpenChamber.
 3. Approve access to project files and open **UI Spec** from the side panel or the chat **+** menu.
 
-The source checkout needs a build before installation. To create the ZIP, use Node.js 22.12 or later, npm and Info-ZIP in this repository.
-
-```sh
-npm ci
-npm run bundle
+```text
+https://github.com/inode64/openchamber-ui-spec.git
 ```
 
-The build generates a validator from the UI Spec v1 schema and bundles the panel for the [OpenChamber sandbox](https://docs.openchamber.dev/sdk/). The installed extension runs without a CLI, background service or API key.
+You can also download the [latest extension ZIP](https://github.com/inode64/openchamber-ui-spec/releases/latest/download/openchamber-ui-spec.zip) and drop it onto the install field. Both options include the compiled panel.
+
+| Select saved changes | Paste a prompt from the inspector |
+| --- | --- |
+| ![Two checkout requests selected and a mobile layout change unchecked](docs/images/tasks.png) | ![Reviewing a checkout prompt in the chat attachment dialog](docs/images/paste.png) |
 
 ## From the browser to a chat
 
@@ -41,11 +42,26 @@ If the browser and the OpenChamber server use different checkouts, choose **Copy
 - Invalid pages are flagged and skipped. An unreadable or invalid `@global.yaml` blocks project prompts to avoid losing shared rules. Check the files with `npx @inode64/ui-spec --uv check --pending --revisions`. The reader rejects YAML aliases and files larger than 1 MiB.
 - OpenChamber limits draft additions to 16,000 characters and clipboard copies to 32,000. Select fewer tasks or shorten pasted text if needed. Review annotations from untrusted sources before sharing them with an agent.
 
-## Verify the extension
+## Build and verify
+
+To create the ZIP, use Node.js 22.12 or later, npm and Info-ZIP in this repository.
+
+```sh
+npm ci
+npm run bundle
+```
+
+The build generates a validator from the UI Spec v1 schema and bundles the panel for the [OpenChamber sandbox](https://docs.openchamber.dev/sdk/). The installed extension runs without a CLI, background service or API key.
+
+For local development, add the absolute path to `dist/` on the OpenChamber server. Rebuild and reload after changes. Edit the JavaScript in `src/`. Commit the regenerated `panel/main.js` and `NOTICE` so Git installations match the ZIP.
 
 `npm test` rebuilds the panel, runs the OpenChamber SDK package checker and executes the Node tests. `npm run bundle` runs those checks before packaging.
 
 To try the ZIP with a disposable project, copy [checkout.yaml](https://github.com/inode64/ui-spec/blob/main/examples/pending/checkout.yaml) into its `ui-spec/` directory. Open that project and type a few words into the chat draft. In UI Spec, choose `/checkout`, uncheck `devices.mobile` and add the prompt. The draft should keep your words and include the Chat request and its decimal rule. The mobile change should be absent. Check that the YAML is unchanged. Open **+ → UI Spec → Paste prompt** and append a second note. The dialog should close with both additions still in the draft.
+
+## Release
+
+Update the version in `package.json` and `package-lock.json`, run `npm run bundle` and commit the changes. After the checks on `main` pass, push the matching `vMAJOR.MINOR.PATCH` tag. GitHub Actions verifies the version, tests both installation layouts and publishes the tested ZIP as a GitHub release.
 
 ## License
 
