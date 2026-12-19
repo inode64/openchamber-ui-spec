@@ -1,0 +1,61 @@
+name: Extension
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check release version
+        if: github.ref_type == 'tag'
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci --ignore-scripts
+      - run: npm run bundle
+      - name: Verify the Git installation matches the ZIP
+        run: |
+          git ls-files --error-unmatch panel/main.js NOTICE
+          git diff --exit-code -- panel/main.js NOTICE
+          unzip -t openchamber-ui-spec.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag'
+        with:
+          name: extension
+          path: openchamber-ui-spec.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    if: github.repository == 'inode64/openchamber-ui-spec' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension
+      - name: Publish the tested ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" openchamber-ui-spec.zip \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "UI Spec for OpenChamber $GITHUB_REF_NAME" \
+            --notes 'In OpenChamber 2.11.0 or later, open **Settings → Extensions**, add the attached **openchamber-ui-spec.zip** and approve project file access. Open UI Spec from the panel rail or the chat **+** menu.' \
+            --generate-notes
