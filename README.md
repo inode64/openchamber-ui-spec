@@ -2,6 +2,11 @@
 
 Review [UI Spec](https://github.com/inode64/ui-spec) annotations in OpenChamber, choose individual changes and append them to the current chat draft. The panel and the chat attachment dialog support English and Spanish.
 
+[Try the UI Spec demo](https://inode64.github.io/ui-spec/demo/) · [Download the extension](https://github.com/inode64/openchamber-ui-spec/releases/latest) · [Permissions](#scope-and-permissions)
+
+To try the workflow without a local application, select **Pay now** in the demo, describe a change
+and copy the prompt. After installing the extension, use **+ → UI Spec → Paste prompt** in OpenChamber.
+
 ## Install
 
 1. In OpenChamber 2.11.0 or later, open **Settings → Extensions**.
