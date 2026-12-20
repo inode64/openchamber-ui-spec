@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileName, parseSpec, promptFor, readProject } from '../src/spec.js';
 
+/** @import { HostClient } from '@openchamber/sdk' */
+
 const sample = readFileSync('node_modules/@inode64/ui-spec/examples/pending/checkout.yaml', 'utf8');
 const checkout = parseSpec('checkout.yaml', sample);
 const [chat, mobile] = checkout.groups[0].tasks;
@@ -112,29 +114,38 @@ test('reject invalid documents, aliases, collisions and inconsistent widths', ()
 
 test('read only ordinary YAML files and isolate malformed pages', async () => {
   const names = ['checkout.yaml', 'bad.yaml', 'notes.txt', '../secret.yaml', 'sub/file.yaml'];
+  /** @type {string[]} */
   const seen = [];
+  /** @type {Pick<HostClient, 'listDir' | 'readFile'>} */
   const host = {
     listDir: async path => {
       assert.equal(path, 'ui-spec');
-      return { entries: [...names.map(name => ({ name, kind: 'file' })), { name: 'other.yaml', kind: 'directory' }] };
+      return {
+        entries: [
+          ...names.map(name => ({ name, kind: /** @type {const} */ ('file') })),
+          { name: 'other.yaml', kind: 'directory' }
+        ]
+      };
     },
     readFile: async path => {
       seen.push(path);
       return { content: path.endsWith('bad.yaml') ? 'broken: [' : sample };
     }
   };
-  const docs = await readProject(host, () => true);
+  const [valid, invalid] = await readProject(host, () => true);
   assert.deepEqual(seen, ['ui-spec/checkout.yaml', 'ui-spec/bad.yaml']);
-  assert.equal(docs[0].count, 2);
-  assert.ok(docs[1].error);
+  assert.equal('count' in valid ? valid.count : valid.error, 2);
+  assert.ok(invalid.error);
   assert.deepEqual(await readProject(host, () => false), []);
 });
 
 test('a missing directory is empty, access errors propagate', async () => {
+  /** @param {string} code */
   const fail = code => ({
     listDir: async () => {
       throw Object.assign(new Error(code), { code });
-    }
+    },
+    readFile: async () => assert.fail('Nothing to read without the directory')
   });
   assert.deepEqual(await readProject(fail('NOT_FOUND'), () => true), []);
   await assert.rejects(

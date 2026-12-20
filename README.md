@@ -57,6 +57,8 @@ For local development, add the absolute path to `dist/` on the OpenChamber serve
 
 `npm test` rebuilds the panel, runs the OpenChamber SDK package checker, checks the types of `src/` and `tests/` with TypeScript and executes the Node tests. `npm run bundle` runs those checks before packaging.
 
+The types come from `@inode64/ui-spec` and the OpenChamber SDK, so a change in the UI Spec schema or the host API shows up as a type error. `src/spec.js` reads untrusted YAML and builds the prompt: `tsconfig.strict.json` checks it in strict mode. The panel tests compare `src/panel.js`, `panel/index.html` and `panel/style.css` with each other and with the theme variables of the SDK.
+
 `npm run lint` checks the format and lint rules with [Biome](https://biomejs.dev/) and fails on warnings. `npm run format` applies the formatting and safe fixes. GitHub Actions runs `npm run lint` before the bundle.
 
 To try the ZIP with a disposable project, copy [checkout.yaml](https://github.com/inode64/ui-spec/blob/main/examples/pending/checkout.yaml) into its `ui-spec/` directory. Open that project and type a few words into the chat draft. In UI Spec, choose `/checkout`, uncheck `devices.mobile` and add the prompt. The draft should keep your words and include the Chat request and its decimal rule. The mobile change should be absent. Check that the YAML is unchanged. Open **+ → UI Spec → Paste prompt** and append a second note. The dialog should close with both additions still in the draft.

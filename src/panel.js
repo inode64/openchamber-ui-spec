@@ -1,73 +1,16 @@
 import { connectHost, GUEST_CLIPBOARD_TEXT_MAX, GUEST_COMPOSE_TEXT_MAX } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
+import { labels } from './labels.js';
 import { promptFor, readProject } from './spec.js';
 
-const labels = {
-  en: {
-    saved: 'Project files',
-    pasted: 'Paste prompt',
-    refresh: 'Refresh project files',
-    page: 'Page',
-    select: 'Select all',
-    clear: 'Deselect all',
-    selected: 'selected',
-    shared: 'Project',
-    absent: 'Unset',
-    hint: 'Paste “Copy prompt for this element” or “Export → Prompt for the AI” from the UI Spec inspector.',
-    preview: 'Preview prompt',
-    copy: 'Copy',
-    insert: 'Add to draft',
-    copied: 'Copied',
-    added: 'Added to draft',
-    draft: 'Review before sending',
-    chars: 'characters',
-    long: 'Too long for chat. Select fewer tasks or shorten the prompt.',
-    loading: 'Reading ui-spec/…',
-    noProject: 'Open a project to read its annotations.',
-    noFiles:
-      'No annotations yet.\n\nSelect an element in the UI Spec inspector and choose Chat → Add & save. Then refresh this panel. For browser-only changes, use Paste prompt.',
-    done: 'No pending requests in ui-spec/.',
-    denied: 'Allow project files in Settings → Extensions, then refresh.',
-    invalid: 'Check the YAML with ui-spec check.',
-    all: 'Shared tasks',
-    empty: 'Select tasks to create a prompt.'
-  },
-  es: {
-    saved: 'Proyecto',
-    pasted: 'Pegar prompt',
-    refresh: 'Actualizar archivos del proyecto',
-    page: 'Página',
-    select: 'Seleccionar todo',
-    clear: 'Desmarcar todo',
-    selected: 'seleccionadas',
-    shared: 'Proyecto',
-    absent: 'Sin valor',
-    hint: 'Pega el texto de «Copy prompt for this element» o «Export → Prompt for the AI» del inspector UI Spec.',
-    preview: 'Vista previa del prompt',
-    copy: 'Copiar',
-    insert: 'Añadir al borrador',
-    copied: 'Copiado',
-    added: 'Añadido al borrador',
-    draft: 'Revisa antes de enviar',
-    chars: 'caracteres',
-    long: 'Demasiado largo para el chat. Selecciona menos tareas o acorta el texto.',
-    loading: 'Leyendo ui-spec/…',
-    noProject: 'Abre un proyecto para consultar sus anotaciones.',
-    noFiles:
-      'Aún no hay anotaciones.\n\nSelecciona un elemento en el inspector de UI Spec y pulsa Chat → Add & save. Después actualiza el panel. Si los cambios están en el navegador, usa Pegar prompt.',
-    done: 'No hay solicitudes pendientes en ui-spec/.',
-    denied: 'Permite el acceso a archivos del proyecto en Configuración → Extensiones y actualiza el panel.',
-    invalid: 'Revisa los archivos con ui-spec check.',
-    all: 'Tareas compartidas',
-    empty: 'Selecciona tareas para crear un prompt.'
-  }
-};
+/** @import { Labels } from './labels.js' */
 
 const host = connectHost();
 // index.html defines these elements: the type checker cannot tell a <select> from a <div>.
 /** @type {(id: string) => any} */
 const el = id => document.getElementById(id);
 const selected = new Set();
+/** @type {Labels} */
 let t;
 let project;
 let generation = 0;
@@ -108,8 +51,8 @@ function renderGroups() {
   const box = el('groups');
   box.replaceChildren();
   for (const doc of docs) {
-    for (const { key, context, tasks } of doc.groups) {
-      if (!tasks.length) continue;
+    for (const { key, context, tasks: pending } of doc.groups) {
+      if (!pending.length) continue;
       const card = document.createElement('article');
       const heading = document.createElement('h3');
       const code = document.createElement('code');
@@ -120,7 +63,7 @@ function renderGroups() {
         .join(' · ');
       heading.append(code, detail);
       card.append(heading);
-      for (const task of tasks) {
+      for (const task of pending) {
         const row = document.createElement('label');
         row.className = 'task';
         const check = document.createElement('input');
@@ -269,5 +212,6 @@ host.onDirectory(directory => {
   el('preview').open = false;
   el('page').replaceChildren();
   mode(false);
-  refresh();
+  // refresh() shows its own errors in the panel.
+  void refresh();
 });

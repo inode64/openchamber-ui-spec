@@ -21,6 +21,10 @@
         "noUndeclaredVariables": "error",
         "noUnusedFunctionParameters": "error"
       },
+      "complexity": { "noImplicitCoercions": "error", "noUselessUndefined": "error" },
+      "suspicious": { "noShadow": "error", "noUnusedExpressions": "error" },
+      // A rejection that nobody awaits never reaches the panel's error handling. Mark intended ones with void.
+      "nursery": { "noFloatingPromises": "error" },
       // Biome only suggests this one, and a suggestion does not fail the check.
       "style": { "useTemplate": "error" }
     }

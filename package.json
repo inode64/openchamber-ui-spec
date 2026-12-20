@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "esbuild node_modules/@openchamber/sdk/scripts/check-guest.ts --bundle --platform=node --format=esm --outfile=generated/check.mjs && node generated/check.mjs . && node generated/check.mjs dist",
-    "test": "npm run build && npm run check && tsc && node --test",
+    "test": "npm run build && npm run check && tsc && tsc -p tsconfig.strict.json && node --test",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "bundle": "npm test && cd dist && zip -q -FS ../openchamber-ui-spec.zip package.json panel/index.html panel/main.js panel/style.css LICENSE NOTICE"

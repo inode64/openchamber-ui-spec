@@ -1,18 +1,45 @@
 import { parseDocument, visit } from 'yaml';
 import validate from '../generated/validate.cjs';
 
+/**
+ * @import { ErrorObject } from 'ajv'
+ * @import { Before, Breakpoints, Device, SpecElement } from '@inode64/ui-spec'
+ * @import { HostClient, HostRequestError } from '@openchamber/sdk'
+ */
+
+/**
+ * A pending request from the Chat box, numbered from 1.
+ * @typedef {{ message: number, text: string, field?: undefined, before?: undefined, after?: undefined }} ChatTask
+ */
+/**
+ * An edited field with its original and current values. Null means the field is absent.
+ * @typedef {{ field: string, before: Value, after: Value, message?: undefined, text?: undefined }} FieldTask
+ */
+/** @typedef {string | Breakpoints | null} Value */
+/** @typedef {ChatTask | FieldTask} Task */
+/** @typedef {{ key: string, context: Omit<SpecElement, 'chat' | 'before'>, tasks: Task[] }} Group */
+/** @typedef {{ file: string, page: string, widths?: Breakpoints, groups: Group[], count: number, error?: undefined }} Doc */
+/** @typedef {{ file: string, error: string | undefined }} Invalid */
+
 const defaults = { tablet: 768, desktop: 1024 };
 const bytes = new TextEncoder();
 
+/** @param {string} page */
 export function fileName(page) {
   const name = page.replace(/^\/+|\/+$/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_');
   return page === '@global' ? '@global.yaml' : `${name || 'index'}.yaml`;
 }
 
+/** @param {Breakpoints | null | undefined} widths */
 function checkWidths(widths) {
   if (widths && widths.tablet >= widths.desktop) throw new Error('Expected tablet < desktop');
 }
 
+/**
+ * @param {string} file
+ * @param {string} source
+ * @returns {Doc}
+ */
 export function parseSpec(file, source) {
   if (bytes.encode(source).length > 1048576) throw new Error('YAML exceeds 1 MiB');
   // UI Spec keeps plain labels like "on" and "123" as text. Only these fields are integers.
@@ -37,7 +64,8 @@ export function parseSpec(file, source) {
   });
   const spec = doc.toJS({ maxAliasCount: 0 });
   if (!validate(spec)) {
-    const { instancePath, message } = validate.errors[0];
+    // ajv always fills errors when the validation fails.
+    const { instancePath, message } = /** @type {ErrorObject[]} */ (validate.errors)[0];
     throw new Error(`${instancePath || 'YAML'} ${message}`);
   }
   if (bytes.encode(spec.page).length > 200 || fileName(spec.page) !== file) {
@@ -48,14 +76,18 @@ export function parseSpec(file, source) {
     const { chat = [], before = {}, ...context } = element;
     checkWidths(context.breakpoints);
     checkWidths(before.breakpoints);
+    /** @type {Task[]} */
     const tasks = chat.map((text, index) => ({ message: index + 1, text }));
     for (const [field, value] of Object.entries(before)) {
       if (field === 'devices') {
         for (const [device, old] of Object.entries(value)) {
-          tasks.push({ field: `devices.${device}`, before: old, after: element.devices?.[device] || null });
+          const current = element.devices?.[/** @type {Device} */ (device)];
+          tasks.push({ field: `devices.${device}`, before: old, after: current || null });
         }
       } else {
-        tasks.push({ field, before: value, after: element[field] || null });
+        // The schema allows no other fields in before.
+        const current = element[/** @type {Exclude<keyof Before, 'devices'>} */ (field)];
+        tasks.push({ field, before: value, after: current || null });
       }
     }
     return { key, context, tasks };
@@ -69,12 +101,17 @@ export function parseSpec(file, source) {
   };
 }
 
+/**
+ * @param {Pick<HostClient, 'listDir' | 'readFile'>} host
+ * @param {() => boolean} current
+ * @returns {Promise<(Doc | Invalid)[]>}
+ */
 export async function readProject(host, current) {
   let entries;
   try {
     ({ entries } = await host.listDir('ui-spec'));
   } catch (error) {
-    if (error.code === 'NOT_FOUND') return [];
+    if (/** @type {HostRequestError} */ (error).code === 'NOT_FOUND') return [];
     throw error;
   }
   const files = entries.filter(e => e.kind === 'file' && /^[^/\\]+\.yaml$/.test(e.name));
@@ -86,7 +123,9 @@ export async function readProject(host, current) {
           const { content } = await host.readFile(`ui-spec/${name}`);
           return parseSpec(name, content);
         } catch (error) {
-          return { file: name, error: error.message || error.code };
+          // Host errors carry a code, YAML errors a message.
+          const { message, code } = /** @type {{ message?: string, code?: string }} */ (error);
+          return { file: name, error: message || code };
         }
       })
     );
@@ -95,6 +134,10 @@ export async function readProject(host, current) {
   return results;
 }
 
+/**
+ * @param {Group} group
+ * @param {Group} other
+ */
 function matches(group, other) {
   const a = group.context;
   const b = other.context;
@@ -102,10 +145,16 @@ function matches(group, other) {
 }
 
 // Keep each annotation on one line so user text cannot introduce another checkbox.
+/** @param {unknown} value */
 function literal(value) {
   return JSON.stringify(value).replace(/[\u0085\u2028\u2029]/g, '\\n');
 }
 
+/**
+ * @param {Group} group
+ * @param {Task[]} tasks
+ * @param {Breakpoints} widths
+ */
 function describe(group, tasks, widths) {
   const { selector, view, label, description, rules = [], devices = {}, breakpoints = widths } = group.context;
   const heading = [selector, view && `in ${view}`, `key ${group.key}`, !tasks.length && 'context only'];
@@ -123,12 +172,17 @@ function describe(group, tasks, widths) {
     if (!pending.has(`devices.${device}`)) lines.push(`${device}: ${text}`);
   }
   const skippedWidths = group.tasks.find(t => t.field === 'breakpoints' && !tasks.includes(t));
-  const active = skippedWidths ? (skippedWidths.before ?? widths) : breakpoints;
+  const original = /** @type {Breakpoints | null | undefined} */ (skippedWidths?.before);
+  const active = skippedWidths ? (original ?? widths) : breakpoints;
   lines.push(`Tablet ≥ ${active.tablet}px · desktop ≥ ${active.desktop}px`);
   for (const rule of rules) lines.push(`Rule: ${rule}`);
   return lines;
 }
 
+/**
+ * @param {Doc[]} docs
+ * @param {Set<Task>} selected
+ */
 export function promptFor(docs, selected) {
   if (!selected.size) return '';
   const global = docs.find(doc => doc.page === '@global');
