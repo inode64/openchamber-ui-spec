@@ -123,7 +123,7 @@ export async function readProject(host, current) {
           const { content } = await host.readFile(`ui-spec/${name}`);
           return parseSpec(name, content);
         } catch (error) {
-          // Host errors carry a code, YAML errors a message.
+          // The host can reject without text: show its code then.
           const { message, code } = /** @type {{ message?: string, code?: string }} */ (error);
           return { file: name, error: message || code };
         }

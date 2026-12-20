@@ -57,7 +57,7 @@ For local development, add the absolute path to `dist/` on the OpenChamber serve
 
 `npm test` rebuilds the panel, runs the OpenChamber SDK package checker, checks the types of `src/` and `tests/` with TypeScript and executes the Node tests. `npm run bundle` runs those checks before packaging.
 
-The types come from `@inode64/ui-spec` and the OpenChamber SDK, so a change in the UI Spec schema or the host API shows up as a type error. `src/spec.js` reads untrusted YAML and builds the prompt: `tsconfig.strict.json` checks it in strict mode. The panel tests compare `src/panel.js`, `panel/index.html` and `panel/style.css` with each other and with the theme variables of the SDK.
+The types come from `@inode64/ui-spec` and the OpenChamber SDK, so a change in the UI Spec schema or the host API shows up as a type error. `src/spec.js` reads untrusted YAML and builds the prompt: `tsconfig.strict.json` checks it in strict mode. The panel tests compare `src/panel.js`, `panel/index.html` and `panel/style.css` with each other and with the theme variables of the SDK. The Node tests must cover every line, branch and function of the modules they load, `src/spec.js` and `src/labels.js`. `src/panel.js` only runs inside OpenChamber and is not measured.
 
 `npm run lint` checks the format and lint rules with [Biome](https://biomejs.dev/) and fails on warnings. `npm run format` applies the formatting and safe fixes. GitHub Actions runs `npm run lint` and `npm run bundle` on Node.js 22.12 and 24, and checks the workflows with [actionlint](https://github.com/rhysd/actionlint) and [zizmor](https://docs.zizmor.sh/).
 

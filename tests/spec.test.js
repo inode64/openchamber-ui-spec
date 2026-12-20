@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { HostRequestError } from '@openchamber/sdk';
 import { fileName, parseSpec, promptFor, readProject } from '../src/spec.js';
 
 /** @import { HostClient } from '@openchamber/sdk' */
@@ -110,10 +111,20 @@ test('reject invalid documents, aliases, collisions and inconsistent widths', ()
   assert.throws(() => parseSpec('index.yaml', 'version: "1"\npage: /'));
   assert.throws(() => parseSpec('wrong.yaml', sample));
   assert.throws(() => parseSpec('_.yaml', `version: 1\npage: /${'á'.repeat(100)}`));
+  // The limit counts bytes: this comment has fewer than a million characters.
+  assert.throws(() => parseSpec('index.yaml', `#${'á'.repeat(524288)}`), /1 MiB/);
+  assert.throws(() => parseSpec('index.yaml', 'version: 1\npage: /\n~: x'), /text key/);
+  assert.throws(() => parseSpec('index.yaml', 'version: 1\npage: !foo /'), /Unresolved tag/);
 });
 
-test('read only ordinary YAML files and isolate malformed pages', async () => {
-  const names = ['checkout.yaml', 'bad.yaml', 'notes.txt', '../secret.yaml', 'sub/file.yaml'];
+test('the schema allows a page without elements', () => {
+  const page = parseSpec('index.yaml', 'version: 1\npage: /');
+  assert.deepEqual(page.groups, []);
+  assert.equal(page.count, 0);
+});
+
+test('read only ordinary YAML files and isolate malformed or unreadable pages', async () => {
+  const names = ['checkout.yaml', 'bad.yaml', 'large.yaml', 'notes.txt', '../secret.yaml', 'sub/file.yaml'];
   /** @type {string[]} */
   const seen = [];
   /** @type {Pick<HostClient, 'listDir' | 'readFile'>} */
@@ -129,13 +140,15 @@ test('read only ordinary YAML files and isolate malformed pages', async () => {
     },
     readFile: async path => {
       seen.push(path);
+      if (path.endsWith('large.yaml')) throw new HostRequestError('FILE_TOO_LARGE', '');
       return { content: path.endsWith('bad.yaml') ? 'broken: [' : sample };
     }
   };
-  const [valid, invalid] = await readProject(host, () => true);
-  assert.deepEqual(seen, ['ui-spec/checkout.yaml', 'ui-spec/bad.yaml']);
+  const [valid, invalid, unreadable] = await readProject(host, () => true);
+  assert.deepEqual(seen, ['ui-spec/checkout.yaml', 'ui-spec/bad.yaml', 'ui-spec/large.yaml']);
   assert.equal('count' in valid ? valid.count : valid.error, 2);
   assert.ok(invalid.error);
+  assert.equal(unreadable.error, 'FILE_TOO_LARGE');
   assert.deepEqual(await readProject(host, () => false), []);
 });
 
@@ -171,4 +184,52 @@ elements:
   const prompt = promptFor([page], new Set([page.groups[0].tasks[0]]));
   assert.match(prompt, /Tablet ≥ 800px · desktop ≥ 1200px/);
   assert.doesNotMatch(prompt, /540|990/);
+
+  // Widths that the element did not have before fall back to those of the page.
+  const added = parseSpec(
+    'index.yaml',
+    `
+version: 1
+page: /
+breakpoints: {tablet: 700, desktop: 1100}
+elements:
+  row:
+    selector: '#row'
+    chat: [Show tax]
+    breakpoints: {tablet: 540, desktop: 990}
+    before: {breakpoints: null}
+`
+  );
+  const fallback = promptFor([added], new Set([added.groups[0].tasks[0]]));
+  assert.match(fallback, /Tablet ≥ 700px · desktop ≥ 1100px/);
+  assert.doesNotMatch(fallback, /540|990/);
+});
+
+test('context lines describe each element and leave out the fields of unselected edits', () => {
+  const page = parseSpec(
+    'index.yaml',
+    `
+version: 1
+page: /
+elements:
+  total:
+    selector: '#total'
+    label: Order total
+    description: Sum of the lines
+    devices: {mobile: Bottom bar, desktop: Sidebar}
+    chat: [Round up]
+    before: {devices: {desktop: Hidden}}
+  note:
+    selector: '#note'
+    description: New text
+    chat: [Shorten]
+    before: {description: Old text}
+`
+  );
+  const [total, note] = page.groups;
+  const prompt = promptFor([page], new Set([total.tasks[0], note.tasks[0]]));
+  assert.match(prompt, /^Label: Order total$/m);
+  assert.match(prompt, /^Description: Sum of the lines$/m);
+  assert.match(prompt, /^mobile: Bottom bar$/m);
+  assert.doesNotMatch(prompt, /Sidebar|Hidden|New text|Old text/);
 });

@@ -9,13 +9,14 @@ import pkg from './package.json' with { type: 'json' };
 const ajv = new Ajv({ code: { source: true }, ownProperties: true });
 await mkdir('generated', { recursive: true });
 await writeFile('generated/validate.cjs', standalone(ajv, ajv.compile(schema)));
-// Lets TypeScript treat validated data as a UI Spec document. @inode64/ui-spec defines the types.
+// Lets TypeScript treat validated data as a UI Spec document. @inode64/ui-spec defines the types, but its Spec
+// requires elements and the schema does not.
 await writeFile(
   'generated/validate.d.cts',
   [
     "import type { Spec } from '@inode64/ui-spec' with { 'resolution-mode': 'import' };",
     "import type { ValidateFunction } from 'ajv';",
-    'declare const validate: ValidateFunction<Spec>;',
+    "declare const validate: ValidateFunction<Omit<Spec, 'elements'> & Partial<Pick<Spec, 'elements'>>>;",
     'export = validate;\n'
   ].join('\n')
 );
