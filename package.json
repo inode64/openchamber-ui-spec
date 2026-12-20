@@ -6,6 +6,9 @@
   "license": "MIT",
   "type": "module",
   "repository": "github:inode64/openchamber-ui-spec",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "build": "node build.mjs",
     "check": "esbuild node_modules/@openchamber/sdk/scripts/check-guest.ts --bundle --platform=node --format=esm --outfile=generated/check.mjs && node generated/check.mjs . && node generated/check.mjs dist",
