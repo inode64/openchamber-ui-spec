@@ -9,7 +9,9 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "esbuild node_modules/@openchamber/sdk/scripts/check-guest.ts --bundle --platform=node --format=esm --outfile=generated/check.mjs && node generated/check.mjs . && node generated/check.mjs dist",
-    "test": "npm run build && npm run check && node --test",
+    "test": "npm run build && npm run check && tsc && node --test",
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome check --write .",
     "bundle": "npm test && cd dist && zip -q -FS ../openchamber-ui-spec.zip package.json panel/index.html panel/main.js panel/style.css LICENSE NOTICE"
   },
   "openchamber": {
@@ -31,10 +33,13 @@
     }
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@inode64/ui-spec": "1.0.0",
     "@openchamber/sdk": "2.11.0",
+    "@types/node": "22.20.8",
     "ajv": "8.20.0",
     "esbuild": "0.28.2",
+    "typescript": "7.1.2",
     "yaml": "2.9.1"
   }
 }

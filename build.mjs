@@ -1,14 +1,19 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { build } from 'esbuild';
+import schema from '@inode64/ui-spec/schema.json' with { type: 'json' };
 import Ajv from 'ajv/dist/2020.js';
 import standalone from 'ajv/dist/standalone/index.js';
-import schema from '@inode64/ui-spec/schema.json' with { type: 'json' };
+import { build } from 'esbuild';
 import pkg from './package.json' with { type: 'json' };
 
 // The sandbox disallows runtime compilation. Ship a validator for the upstream schema.
 const ajv = new Ajv({ code: { source: true }, ownProperties: true });
 await mkdir('generated', { recursive: true });
 await writeFile('generated/validate.cjs', standalone(ajv, ajv.compile(schema)));
+// For `npm run typecheck`. The schema has no TypeScript type, so validated data stays untyped.
+await writeFile(
+  'generated/validate.d.cts',
+  "import type { ValidateFunction } from 'ajv';\ndeclare const validate: ValidateFunction<any>;\nexport = validate;\n"
+);
 
 await mkdir('dist/panel', { recursive: true });
 for (const file of ['index.html', 'style.css']) await cp(`panel/${file}`, `dist/panel/${file}`);

@@ -1,7 +1,7 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseSpec, fileName, promptFor, readProject } from '../src/spec.js';
+import { test } from 'node:test';
+import { fileName, parseSpec, promptFor, readProject } from '../src/spec.js';
 
 const sample = readFileSync('node_modules/@inode64/ui-spec/examples/pending/checkout.yaml', 'utf8');
 const checkout = parseSpec('checkout.yaml', sample);

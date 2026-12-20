@@ -1,6 +1,6 @@
 import { connectHost, GUEST_CLIPBOARD_TEXT_MAX, GUEST_COMPOSE_TEXT_MAX } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
-import { readProject, promptFor } from './spec.js';
+import { promptFor, readProject } from './spec.js';
 
 const labels = {
   en: {
@@ -64,6 +64,8 @@ const labels = {
 };
 
 const host = connectHost();
+// index.html defines these elements: the type checker cannot tell a <select> from a <div>.
+/** @type {(id: string) => any} */
 const el = id => document.getElementById(id);
 const selected = new Set();
 let t;
@@ -251,7 +253,9 @@ host.onReady(ctx => {
   if (t === labels[language]) return;
   document.documentElement.lang = language;
   t = labels[language];
-  for (const node of document.querySelectorAll('[data-t]')) node.textContent = t[node.dataset.t];
+  for (const node of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-t]'))) {
+    node.textContent = t[node.dataset.t];
+  }
   el('refresh').title = t.refresh;
   el('refresh').setAttribute('aria-label', t.refresh);
   renderGroups();

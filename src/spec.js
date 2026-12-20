@@ -19,6 +19,11 @@ export function parseSpec(file, source) {
   const doc = parseDocument(source, { schema: 'failsafe', customTags: ['null'], prettyErrors: false });
   if (doc.errors.length || doc.warnings.length) throw doc.errors[0] ?? doc.warnings[0];
   visit(doc, {
+    // A key or value can be any YAML node. The code reads `.value` and checks what it gets.
+    /**
+     * @param {import('yaml').Pair<any, any>} pair
+     * @param {readonly any[]} path
+     */
     Pair(_, pair, path) {
       const field = pair.key?.value;
       if (typeof field !== 'string') throw new Error('Expected a text key');

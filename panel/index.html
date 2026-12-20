@@ -1,54 +1,58 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>UI Spec</title>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="main.js"></script>
-</head>
-<body>
-  <header>
-    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4M3 15v4q0 2 2 2h4M10 10l11 4-5 2-2 5z"/>
-    </svg>
-    <strong>UI Spec</strong>
-    <span id="project"></span>
-    <button id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6m6 0a8 8 0 1 0-2 7"/></svg></button>
-  </header>
-  <nav>
-    <button id="saved" aria-pressed="true" data-t="saved">Project files</button>
-    <button id="pasted" aria-pressed="false" data-t="pasted">Paste prompt</button>
-  </nav>
-  <main>
-    <section id="files">
-      <div id="issues" role="alert" hidden></div>
-      <div id="empty" role="status">…</div>
-      <div id="picker" hidden>
-        <label for="page" class="caption" data-t="page">Page</label>
-        <select id="page"></select>
-        <div class="row"><strong id="summary"></strong><button class="link" id="toggle"></button></div>
-        <div id="groups"></div>
-      </div>
-    </section>
-    <section id="paste" hidden>
-      <label for="input" data-t="hint"></label>
-      <textarea id="input" rows="12" spellcheck="false" placeholder="# UI Spec …"></textarea>
-    </section>
-    <details id="preview" hidden>
-      <summary data-t="preview">Preview prompt</summary>
-      <pre id="text"></pre>
-    </details>
-  </main>
-  <footer>
-    <div id="status" role="status"></div>
-    <div class="row">
-      <button id="copy" disabled data-t="copy">Copy</button>
-      <button class="primary" id="insert" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        <span data-t="insert">Add to draft</span>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>UI Spec</title>
+    <link rel="stylesheet" href="style.css">
+    <script defer src="main.js"></script>
+  </head>
+  <body>
+    <header>
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4M3 15v4q0 2 2 2h4M10 10l11 4-5 2-2 5z" />
+      </svg>
+      <strong>UI Spec</strong>
+      <span id="project"></span>
+      <button type="button" id="refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6m6 0a8 8 0 1 0-2 7" /></svg>
       </button>
-    </div>
-  </footer>
-</body>
+    </header>
+    <nav>
+      <button type="button" id="saved" aria-pressed="true" data-t="saved">Project files</button>
+      <button type="button" id="pasted" aria-pressed="false" data-t="pasted">Paste prompt</button>
+    </nav>
+    <main>
+      <section id="files">
+        <div id="issues" role="alert" hidden></div>
+        <div id="empty" role="status">…</div>
+        <div id="picker" hidden>
+          <label for="page" class="caption" data-t="page">Page</label>
+          <select id="page"></select>
+          <div class="row"><strong id="summary"></strong><button type="button" class="link" id="toggle"></button></div>
+          <div id="groups"></div>
+        </div>
+      </section>
+      <section id="paste" hidden>
+        <label for="input" data-t="hint">
+          Paste “Copy prompt for this element” or “Export → Prompt for the AI” from the UI Spec inspector.
+        </label>
+        <textarea id="input" rows="12" spellcheck="false" placeholder="# UI Spec …"></textarea>
+      </section>
+      <details id="preview" hidden>
+        <summary data-t="preview">Preview prompt</summary>
+        <pre id="text"></pre>
+      </details>
+    </main>
+    <footer>
+      <div id="status" role="status"></div>
+      <div class="row">
+        <button type="button" id="copy" disabled data-t="copy">Copy</button>
+        <button type="button" class="primary" id="insert" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <span data-t="insert">Add to draft</span>
+        </button>
+      </div>
+    </footer>
+  </body>
 </html>

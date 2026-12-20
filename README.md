@@ -55,7 +55,9 @@ The build generates a validator from the UI Spec v1 schema and bundles the panel
 
 For local development, add the absolute path to `dist/` on the OpenChamber server. Rebuild and reload after changes. Edit the JavaScript in `src/`. Commit the regenerated `panel/main.js` and `NOTICE` so Git installations match the ZIP.
 
-`npm test` rebuilds the panel, runs the OpenChamber SDK package checker and executes the Node tests. `npm run bundle` runs those checks before packaging.
+`npm test` rebuilds the panel, runs the OpenChamber SDK package checker, checks the types of `src/` and `tests/` with TypeScript and executes the Node tests. `npm run bundle` runs those checks before packaging.
+
+`npm run lint` checks the format and lint rules with [Biome](https://biomejs.dev/) and fails on warnings. `npm run format` applies the formatting and safe fixes. GitHub Actions runs `npm run lint` before the bundle.
 
 To try the ZIP with a disposable project, copy [checkout.yaml](https://github.com/inode64/ui-spec/blob/main/examples/pending/checkout.yaml) into its `ui-spec/` directory. Open that project and type a few words into the chat draft. In UI Spec, choose `/checkout`, uncheck `devices.mobile` and add the prompt. The draft should keep your words and include the Chat request and its decimal rule. The mobile change should be absent. Check that the YAML is unchanged. Open **+ → UI Spec → Paste prompt** and append a second note. The dialog should close with both additions still in the draft.
 

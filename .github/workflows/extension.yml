@@ -2,7 +2,7 @@ name: Extension
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -26,6 +26,7 @@ jobs:
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - run: npm ci --ignore-scripts
+      - run: npm run lint
       - run: npm run bundle
       - name: Verify the Git installation matches the ZIP
         run: |

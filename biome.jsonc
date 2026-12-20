@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    // esbuild writes the panel bundle that Git installations load. Lint its source in src/ instead.
+    "includes": ["**", "!panel/main.js"]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "none",
+      "arrowParentheses": "asNeeded"
+    }
+  },
+  "html": { "formatter": { "enabled": true } },
+  "markdown": { "formatter": { "enabled": false }, "linter": { "enabled": false } },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUndeclaredVariables": "error",
+        "noUnusedFunctionParameters": "error"
+      },
+      // Biome only suggests this one, and a suggestion does not fail the check.
+      "style": { "useTemplate": "error" }
+    }
+  }
+}
