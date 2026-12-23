@@ -36,10 +36,10 @@
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@inode64/ui-spec": "1.0.0",
-    "@openchamber/sdk": "2.11.0",
-    "@types/node": "22.20.8",
+    "@openchamber/sdk": "2.11.2",
+    "@types/node": "26.6.12",
     "ajv": "8.20.0",
     "esbuild": "0.28.2",
     "typescript": "7.1.2",
