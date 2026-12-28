@@ -150,6 +150,33 @@ export async function readProject(host, current) {
 }
 
 /**
+ * Lists the pages with saved annotations and their pending tasks, those with work first. The shared tasks count in
+ * every page, because the panel shows them together.
+ * @param {Doc[]} files
+ */
+export function pageOptions(files) {
+  const shared = files.find(doc => doc.page === PROJECT_PAGE);
+  return files
+    .filter(doc => doc.groups.length || doc.widths)
+    .sort((a, b) => Number(b.count > 0) - Number(a.count > 0) || Number(a === shared) - Number(b === shared))
+    .map(doc => ({ page: doc.page, pending: doc.count + (doc === shared ? 0 : (shared?.count ?? 0)) }));
+}
+
+/**
+ * The saved values of an element, without those that a pending edit already compares with the original ones.
+ * @param {Group} group
+ */
+export function savedFields(group) {
+  const { description, devices, breakpoints } = group.context;
+  const pending = new Set(group.tasks.map(task => task.field));
+  return {
+    description: pending.has('description') ? null : description,
+    devices: Object.entries(devices ?? {}).filter(([device, text]) => text && !pending.has(`devices.${device}`)),
+    breakpoints: pending.has('breakpoints') ? null : breakpoints
+  };
+}
+
+/**
  * @param {Group} group
  * @param {Group} other
  */
@@ -171,7 +198,7 @@ const escapeText = text => text.replaceAll('\\', '\\\\');
  * @param {Breakpoints} widths
  */
 function describe(group, tasks, widths) {
-  const { selector, view, label, description, rules, devices, breakpoints } = group.context;
+  const { selector, view, label, rules, breakpoints } = group.context;
   const heading = [selector, view && `in ${view}`, `key ${group.key}`, !tasks.length && 'context only'];
   const lines = [`## ${heading.filter(Boolean).join(' · ')}`];
   for (const task of tasks) {
@@ -181,11 +208,9 @@ function describe(group, tasks, widths) {
     lines.push(`- [ ] ${action}`);
   }
   if (label) lines.push(`Label: ${escapeText(label)}`);
-  const pending = new Set(group.tasks.map(task => task.field));
-  if (description && !pending.has('description')) lines.push(`Description: ${escapeText(description)}`);
-  for (const [device, text] of Object.entries(devices ?? {})) {
-    if (text && !pending.has(`devices.${device}`)) lines.push(`${device}: ${escapeText(text)}`);
-  }
+  const { description, devices } = savedFields(group);
+  if (description) lines.push(`Description: ${escapeText(description)}`);
+  for (const [device, text] of devices) lines.push(`${device}: ${escapeText(text)}`);
   // An unselected edit of the widths leaves the original ones in force.
   const skipped = group.tasks.find(t => t.field === 'breakpoints' && !tasks.includes(t));
   const own = /** @type {Breakpoints | null | undefined} */ (skipped ? skipped.before : breakpoints);

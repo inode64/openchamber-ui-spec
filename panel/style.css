@@ -155,6 +155,16 @@ textarea {
 #picker > .row {
   margin: 0.6rem 0 0.4rem;
 }
+h2 {
+  margin: 0.9rem 0 0.45rem;
+  font: 0.88rem var(--oc-mono, monospace);
+  color: var(--oc-muted);
+}
+h2 small {
+  display: block;
+  margin-top: 0.2rem;
+  font-family: var(--oc-font, system-ui);
+}
 article {
   border: var(--line);
   border-radius: var(--round);
@@ -172,12 +182,23 @@ h3 small {
   font-weight: 400;
   margin-top: 0.15rem;
 }
+.notes,
 .task {
   display: flex;
   gap: 0.6rem;
-  align-items: flex-start;
   padding: 0.75rem;
   border-top: var(--line);
+}
+.notes {
+  flex-direction: column;
+  white-space: pre-wrap;
+}
+.notes small {
+  margin-right: 0.2rem;
+  font-weight: 600;
+}
+.task {
+  align-items: flex-start;
 }
 .task input {
   flex-shrink: 0;

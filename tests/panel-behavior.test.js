@@ -110,9 +110,64 @@ test('changing the language translates everything and keeps the selection', asyn
   await settle();
   assert.equal(window.document.documentElement.lang, 'es');
   assert.match(el('issues').textContent, /^Revisa los archivos/);
-  assert.match(el('page').textContent, /Tareas compartidas/);
+  assert.match(el('page').textContent, /Anotaciones compartidas {2}· {2}2 por hacer/);
   assert.equal(el('summary').textContent, '2 / 3 seleccionadas');
   assert.equal(el('text').textContent, prompt);
+});
+
+test('saved annotations stay visible without tasks and add no draft controls', async () => {
+  const saved = `
+version: 1
+page: /about
+elements:
+  total:
+    selector: '#total'
+    description: Sum of the lines
+    devices: {mobile: Bottom bar}
+    breakpoints: {tablet: 640, desktop: 1200}
+    rules: [Keep two decimals, <b>Bold</b>]
+`;
+  const shared = "{version: 1, page: '@global', breakpoints: {tablet: 600, desktop: 900}}";
+  const files = { '@global.yaml': shared, 'about.yaml': saved, 'cart.yaml': pages['cart.yaml'] };
+  const { host, window, el, ready, settle } = await open({ files });
+  // Pages with work come first, and the project closes the list.
+  assert.deepEqual(
+    [...el('page').options].map(option => option.textContent),
+    ['/cart  ·  1 pending', '/about', 'Shared annotations']
+  );
+  assert.equal(el('page').value, '/cart');
+  assert.ok(!el('actions').hidden);
+
+  el('page').value = '/about';
+  el('page').dispatchEvent(new window.Event('change'));
+  const texts = selector => [...window.document.querySelectorAll(selector)].map(node => node.textContent);
+  assert.deepEqual(texts('#groups h2'), [
+    'ui-spec/about.yaml',
+    'ui-spec/@global.yamlTablet ≥ 600 px · Desktop ≥ 900 px'
+  ]);
+  assert.deepEqual(texts('.notes > div'), [
+    'Sum of the lines',
+    'Rule Keep two decimals',
+    'Rule <b>Bold</b>',
+    'Mobile Bottom bar',
+    'Tablet ≥ 640 px · Desktop ≥ 1200 px'
+  ]);
+  assert.equal(el('summary').textContent, 'No pending tasks in this view.');
+  assert.deepEqual([el('actions').hidden, el('toggle').hidden, el('preview').hidden], [true, true, true]);
+
+  // Clearing the last tasks of the project keeps its annotations on screen.
+  host.files = { '@global.yaml': shared, 'about.yaml': saved };
+  el('refresh').click();
+  await settle();
+  assert.equal(el('page').value, '/about');
+  assert.equal(texts('.notes > div').length, 5);
+
+  ready('es');
+  await settle();
+  assert.equal(texts('.notes > div')[3], 'Móvil Bottom bar');
+
+  el('pasted').click();
+  assert.ok(!el('actions').hidden);
 });
 
 test('clicks before the first answer from OpenChamber do nothing wrong', async () => {

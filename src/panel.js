@@ -1,7 +1,7 @@
 import { connectHost, GUEST_CLIPBOARD_TEXT_MAX, GUEST_COMPOSE_TEXT_MAX } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
 import { labels } from './labels.js';
-import { fileName, PROJECT_PAGE, promptFor, readProject } from './spec.js';
+import { fileName, PROJECT_PAGE, pageOptions, promptFor, readProject, savedFields } from './spec.js';
 
 /** @import { Labels } from './labels.js' */
 
@@ -34,7 +34,9 @@ function update() {
   prompt = paste ? el('input').value.trim() : promptFor(docs, selected);
   el('text').textContent = paste ? '' : prompt;
   el('preview').hidden = paste || !prompt;
-  el('summary').textContent = `${selected.size} / ${tasks.length} ${t.selected}`;
+  el('summary').textContent = tasks.length ? `${selected.size} / ${tasks.length} ${t.selected}` : t.done;
+  el('toggle').hidden = !tasks.length;
+  el('actions').hidden = !paste && !tasks.length;
   el('toggle').textContent = selected.size === tasks.length ? t.clear : t.select;
   const tooLong = prompt.length > GUEST_COMPOSE_TEXT_MAX;
   el('insert').disabled = busy || !prompt || tooLong;
@@ -46,7 +48,7 @@ function update() {
 
 function value(item) {
   if (item === null) return t.absent;
-  if (typeof item === 'object') return `${item.tablet} / ${item.desktop} px`;
+  if (typeof item === 'object') return `${t.tablet} ≥ ${item.tablet} px · ${t.desktop} ≥ ${item.desktop} px`;
   return item;
 }
 
@@ -74,16 +76,33 @@ function taskRow(task) {
   return row;
 }
 
+function savedNotes(group) {
+  const { description, devices, breakpoints } = savedFields(group);
+  const notes = make('div');
+  notes.className = 'notes';
+  const add = (text, label) => notes.append(label ? make('div', make('small', label), ' ', text) : make('div', text));
+  if (description) add(description);
+  for (const rule of group.context.rules ?? []) add(rule, t.rule);
+  for (const [device, text] of devices) add(text, t[device]);
+  if (breakpoints) add(value(breakpoints));
+  return notes;
+}
+
 function renderGroups() {
   const box = el('groups');
   box.replaceChildren();
   for (const doc of docs) {
-    for (const { key, context, tasks: pending } of doc.groups) {
-      if (!pending.length) continue;
+    const source = make('h2', `ui-spec/${doc.file}`);
+    if (doc.widths) source.append(make('small', value(doc.widths)));
+    box.append(source);
+    for (const group of doc.groups) {
+      const { key, context, tasks: pending } = group;
       const scope = [doc.page === PROJECT_PAGE ? t.shared : doc.page, context.view, context.label || key];
       const detail = scope.filter(Boolean).join(' · ');
       const card = make('article', make('h3', make('code', context.selector), make('small', detail)));
       for (const task of pending) card.append(taskRow(task));
+      const notes = savedNotes(group);
+      if (notes.childElementCount) card.append(notes);
       box.append(card);
     }
   }
@@ -91,42 +110,39 @@ function renderGroups() {
 }
 
 function selectPage() {
-  docs = files.filter(doc => doc.page === el('page').value || doc.page === PROJECT_PAGE);
+  const page = files.filter(doc => doc.page === el('page').value && doc.page !== PROJECT_PAGE);
+  docs = [...page, ...files.filter(doc => doc.page === PROJECT_PAGE)];
   tasks = docs.flatMap(doc => doc.groups.flatMap(group => group.tasks));
   selected = new Set(tasks);
   renderGroups();
 }
 
-/** Shows the pages with tasks, or why there are none, and the files that need a fix. */
+/** Shows the pages with annotations, or why there are none, and the files that need a fix. */
 function renderFiles() {
   const invalid = results?.filter(doc => doc.error) ?? [];
-  const pending = files.filter(doc => doc.count);
-  const shared = pending.find(doc => doc.page === PROJECT_PAGE);
+  const options = pageOptions(files);
 
   let notice = '';
   if (!project) notice = t.noProject;
   else if (readError) notice = readError.code === 'NOT_GRANTED' ? t.denied : readError.message;
   else if (!results) notice = t.loading;
-  else if (!results.length) notice = t.noFiles;
-  else if (!pending.length && !invalid.length) notice = t.done;
+  else if (!options.length && !invalid.length) notice = t.noFiles;
   el('empty').textContent = notice;
   el('empty').hidden = !notice;
 
   el('issues').textContent = [t.invalid, ...invalid.map(doc => `${doc.file} · ${doc.error}`)].join('\n');
   el('issues').hidden = !invalid.length;
 
-  el('picker').hidden = !pending.length;
-  // While it is hidden, the list remembers the page for the next read that finds tasks.
-  if (!pending.length) return;
+  el('picker').hidden = !options.length;
+  // While it is hidden, the list remembers the page for the next read that finds annotations.
+  if (!options.length) return;
   const previous = el('page').value;
-  const options = pending.map(doc => {
-    const title = doc === shared ? t.all : doc.page;
-    const count = doc.count + (doc === shared ? 0 : (shared?.count ?? 0));
-    return new Option(`${title}  ·  ${count}`, doc.page);
-  });
-  el('page').replaceChildren(...options);
-  const first = pending.find(doc => doc !== shared) ?? shared;
-  el('page').value = (pending.find(doc => doc.page === previous) ?? first).page;
+  el('page').replaceChildren();
+  for (const { page, pending } of options) {
+    const title = page === PROJECT_PAGE ? t.all : page;
+    el('page').add(new Option(pending ? `${title}  ·  ${pending} ${t.pending}` : title, page));
+  }
+  if (options.some(option => option.page === previous)) el('page').value = previous;
 }
 
 async function refresh() {
@@ -223,6 +239,7 @@ host.onDirectory(directory => {
   }
   project = directory;
   el('project').textContent = directory?.split(/[\\/]/).filter(Boolean).at(-1) ?? '';
+  el('project').title = directory ?? '';
   // refresh() shows its own errors in the panel.
   void refresh();
 });

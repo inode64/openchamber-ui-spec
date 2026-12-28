@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HostRequestError } from '@openchamber/sdk';
-import { fileName, parseSpec, promptFor, readProject } from '../src/spec.js';
+import { fileName, pageOptions, parseSpec, promptFor, readProject, savedFields } from '../src/spec.js';
 
 /** @import { HostClient } from '@openchamber/sdk' */
 
@@ -172,6 +172,7 @@ elements:
   );
   const [bare, row] = page.groups;
   assert.deepEqual(bare.tasks, []);
+  assert.deepEqual(savedFields(bare), { description: null, devices: [], breakpoints: null });
   const heading = '## #row · key row\n- [ ] Chat 1 "Show tax"\n';
   const context = 'desktop: Sidebar\nTablet ≥ 768px · desktop ≥ 1024px';
   assert.ok(promptFor([page], new Set(row.tasks)).endsWith(`\n${heading}${context}`));
@@ -192,6 +193,61 @@ test('the schema allows a page without elements', () => {
   const page = parseSpec('index.yaml', 'version: 1\npage: /');
   assert.deepEqual(page.groups, []);
   assert.equal(page.count, 0);
+  assert.deepEqual(pageOptions([page]), []);
+});
+
+test('saved annotations remain visible without creating draft tasks', () => {
+  const page = parseSpec(
+    'index.yaml',
+    `
+version: 1
+page: /
+elements:
+  pay:
+    selector: '#pay'
+    description: Confirm payment
+    devices: {mobile: Full width}
+    breakpoints: {tablet: 640, desktop: 1200}
+    rules: [Keep two decimals]
+`
+  );
+  const shared = parseSpec('@global.yaml', "version: 1\npage: '@global'\nbreakpoints: {tablet: 600, desktop: 900}");
+  assert.deepEqual(pageOptions([shared, page]), [
+    { page: '/', pending: 0 },
+    { page: '@global', pending: 0 }
+  ]);
+  assert.deepEqual(savedFields(page.groups[0]), {
+    description: 'Confirm payment',
+    devices: [['mobile', 'Full width']],
+    breakpoints: { tablet: 640, desktop: 1200 }
+  });
+  assert.equal(promptFor([page, shared], new Set(page.groups[0].tasks)), '');
+  assert.deepEqual(pageOptions([page, checkout]), [
+    { page: '/checkout', pending: 2 },
+    { page: '/', pending: 0 }
+  ]);
+});
+
+test('shared tasks count in every page and pending values only appear in the comparison', () => {
+  const shared = parseSpec(
+    '@global.yaml',
+    `
+version: 1
+page: '@global'
+elements:
+  total:
+    selector: '#total'
+    description: Updated
+    breakpoints: {tablet: 800, desktop: 1200}
+    before: {description: Original, breakpoints: null}
+`
+  );
+  assert.deepEqual(pageOptions([shared, checkout]), [
+    { page: '/checkout', pending: 4 },
+    { page: '@global', pending: 2 }
+  ]);
+  assert.deepEqual(savedFields(shared.groups[0]), { description: null, devices: [], breakpoints: null });
+  assert.deepEqual(savedFields(checkout.groups[0]).devices, []);
 });
 
 test('read only the YAML files of the directory and isolate malformed or unreadable pages', async () => {

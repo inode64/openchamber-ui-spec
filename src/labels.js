@@ -7,6 +7,13 @@ const en = {
   clear: 'Deselect all',
   selected: 'selected',
   shared: 'Project',
+  pending: 'pending',
+  rule: 'Rule',
+  mobile: 'Mobile',
+  tablet: 'Tablet',
+  desktop: 'Desktop',
+  touch: 'Touch',
+  print: 'Print',
   absent: 'Unset',
   hint: 'Paste “Copy prompt for this element” or “Export → Prompt for the AI” from the UI Spec inspector.',
   preview: 'Preview prompt',
@@ -20,11 +27,11 @@ const en = {
   loading: 'Reading ui-spec/…',
   noProject: 'Open a project to read its annotations.',
   noFiles:
-    'No annotations yet.\n\nSelect an element in the UI Spec inspector and choose Chat → Add & save. Then refresh this panel. For browser-only changes, use Paste prompt.',
-  done: 'No pending requests in ui-spec/.',
+    'No annotations found in ui-spec/*.yaml.\n\nOpen the inspector from this project, save an annotation and refresh the panel. If the changes are only in the browser, use Paste prompt.',
+  done: 'No pending tasks in this view.',
   denied: 'Allow project files in Settings → Extensions, then refresh.',
   invalid: 'Check the YAML with ui-spec check.',
-  all: 'Shared tasks',
+  all: 'Shared annotations',
   empty: 'Select tasks to create a prompt.'
 };
 
@@ -42,6 +49,13 @@ const es = {
   clear: 'Desmarcar todo',
   selected: 'seleccionadas',
   shared: 'Proyecto',
+  pending: 'por hacer',
+  rule: 'Regla',
+  mobile: 'Móvil',
+  tablet: 'Tableta',
+  desktop: 'Escritorio',
+  touch: 'Táctil',
+  print: 'Impresión',
   absent: 'Sin valor',
   hint: 'Pega el texto de «Copy prompt for this element» o «Export → Prompt for the AI» del inspector UI Spec.',
   preview: 'Vista previa del prompt',
@@ -55,11 +69,11 @@ const es = {
   loading: 'Leyendo ui-spec/…',
   noProject: 'Abre un proyecto para consultar sus anotaciones.',
   noFiles:
-    'Aún no hay anotaciones.\n\nSelecciona un elemento en el inspector de UI Spec y pulsa Chat → Add & save. Después actualiza el panel. Si los cambios están en el navegador, usa Pegar prompt.',
-  done: 'No hay solicitudes pendientes en ui-spec/.',
+    'No se encontraron anotaciones en ui-spec/*.yaml.\n\nAbre el inspector desde este proyecto, guarda una anotación y actualiza el panel. Si los cambios solo están en el navegador, usa Pegar prompt.',
+  done: 'Sin tareas pendientes en esta vista.',
   denied: 'Permite el acceso a archivos del proyecto en Configuración → Extensiones y actualiza el panel.',
   invalid: 'Revisa los archivos con ui-spec check.',
-  all: 'Tareas compartidas',
+  all: 'Anotaciones compartidas',
   empty: 'Selecciona tareas para crear un prompt.'
 };
 

@@ -23,6 +23,24 @@ You can also download the [latest extension ZIP](https://github.com/inode64/open
 | --- | --- |
 | ![Two checkout requests selected and a mobile layout change unchecked](docs/images/tasks.png) | ![Reviewing a checkout prompt in the chat attachment dialog](docs/images/paste.png) |
 
+## Read annotations in the active project
+
+Open a project in OpenChamber and choose **UI Spec → Project files**. The panel loads `ui-spec/*.yaml` from the
+project that OpenChamber has open and follows you when you switch projects. Hover over the project name to check
+the directory. Use **Refresh project files** after saving more annotations in the same project.
+
+Choose a page to see its source file, selectors, descriptions, rules, device notes and breakpoints.
+For example, `ui-spec/index.yaml` describes `/`. The panel also shows `ui-spec/@global.yaml` below the page
+and lets you view it separately under **Shared annotations**.
+
+Pages with pending work appear first. Only Chat messages (`chat`) and field edits tracked by `before` have
+checkboxes. Saved annotations remain visible after those tasks are cleared. The draft controls appear when
+there are tasks to select or when you open **Paste prompt**.
+
+The inspector can be closed while you read saved files. If the panel is empty, check that the YAML files
+exist in the same checkout **on the OpenChamber server**. Annotations stored only in a browser, including
+the hosted demo, are available through **Paste prompt**.
+
 ## From the browser to a chat
 
 Start your application. From its project root, launch the UI Spec inspector with a trusted URL.
@@ -43,7 +61,7 @@ If the browser and the OpenChamber server use different checkouts, choose **Copy
 ## Scope and permissions
 
 - OpenChamber groups file reads and writes under the `files` permission. This extension only lists `ui-spec/` and reads its direct `*.yaml` files in the active project, following symbolic links that stay inside it. It never writes files, clears tasks or sends messages.
-- The panel lists pages with pending tasks. Shared changes from `@global.yaml` can also be reviewed separately. Matching rules and context follow the element key or selector and compatible views.
+- A draft includes selected tasks and their context. Shared rules and context match by element key or selector and compatible views.
 - Invalid pages are flagged and skipped. An unreadable or invalid `@global.yaml` blocks project prompts to avoid losing shared rules. Check the files with `npx @inode64/ui-spec --uv check --pending --revisions`. The panel is stricter than that check: it also rejects YAML aliases, custom tags and quoted or bracketed values that continue on a line without more indentation than their key. Both reject files larger than 1 MiB.
 - OpenChamber limits draft additions to 16,000 characters and clipboard copies to 32,000. Select fewer tasks or shorten pasted text if needed. Review annotations from untrusted sources before sharing them with an agent.
 
