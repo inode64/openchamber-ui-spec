@@ -123,7 +123,7 @@ test('the schema allows a page without elements', () => {
   assert.equal(page.count, 0);
 });
 
-test('read only ordinary YAML files and isolate malformed or unreadable pages', async () => {
+test('read only the YAML files of the directory and isolate malformed or unreadable pages', async () => {
   const names = ['checkout.yaml', 'bad.yaml', 'large.yaml', 'notes.txt', '../secret.yaml', 'sub/file.yaml'];
   /** @type {string[]} */
   const seen = [];
@@ -134,6 +134,7 @@ test('read only ordinary YAML files and isolate malformed or unreadable pages', 
       return {
         entries: [
           ...names.map(name => ({ name, kind: /** @type {const} */ ('file') })),
+          { name: 'link.yaml', kind: 'other' },
           { name: 'other.yaml', kind: 'directory' }
         ]
       };
@@ -145,7 +146,8 @@ test('read only ordinary YAML files and isolate malformed or unreadable pages', 
     }
   };
   const [valid, invalid, unreadable] = await readProject(host, () => true);
-  assert.deepEqual(seen, ['ui-spec/checkout.yaml', 'ui-spec/bad.yaml', 'ui-spec/large.yaml']);
+  // The host lists symbolic links as "other". Skipping one could hide the project rules.
+  assert.deepEqual(seen, ['ui-spec/checkout.yaml', 'ui-spec/bad.yaml', 'ui-spec/large.yaml', 'ui-spec/link.yaml']);
   assert.equal('count' in valid ? valid.count : valid.error, 2);
   assert.ok(invalid.error);
   assert.equal(unreadable.error, 'File is too large.');
@@ -216,7 +218,7 @@ elements:
     selector: '#total'
     label: Order total
     description: Sum of the lines
-    devices: {mobile: Bottom bar, desktop: Sidebar}
+    devices: {mobile: Bottom bar, tablet: '', desktop: Sidebar}
     chat: [Round up]
     before: {devices: {desktop: Hidden}}
   note:
@@ -231,5 +233,6 @@ elements:
   assert.match(prompt, /^Label: Order total$/m);
   assert.match(prompt, /^Description: Sum of the lines$/m);
   assert.match(prompt, /^mobile: Bottom bar$/m);
+  assert.doesNotMatch(prompt, /^tablet:/m);
   assert.doesNotMatch(prompt, /Sidebar|Hidden|New text|Old text/);
 });

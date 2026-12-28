@@ -120,7 +120,8 @@ export async function readProject(host, current) {
     if (/** @type {HostRequestError} */ (error).code === 'NOT_FOUND') return [];
     throw error;
   }
-  const files = entries.filter(e => e.kind === 'file' && /^[^/\\]+\.yaml$/.test(e.name));
+  // The host lists a symbolic link as "other" and follows it when it reads the file.
+  const files = entries.filter(e => e.kind !== 'directory' && /^[^/\\]+\.yaml$/.test(e.name));
   const results = [];
   for (let i = 0; i < files.length && current(); i += PARALLEL_READS) {
     const batch = await Promise.all(
@@ -167,7 +168,7 @@ function describe(group, tasks, widths) {
   const pending = new Set(group.tasks.map(task => task.field));
   if (description && !pending.has('description')) lines.push(`Description: ${description}`);
   for (const [device, text] of Object.entries(devices)) {
-    if (!pending.has(`devices.${device}`)) lines.push(`${device}: ${text}`);
+    if (text && !pending.has(`devices.${device}`)) lines.push(`${device}: ${text}`);
   }
   // An unselected edit of the widths leaves the original ones in force.
   const skipped = group.tasks.find(t => t.field === 'breakpoints' && !tasks.includes(t));

@@ -96,7 +96,7 @@ function selectPage() {
 }
 
 /** Shows the pages with tasks, or why there are none, and the files that need a fix. */
-function renderFiles(previous) {
+function renderFiles() {
   const invalid = results?.filter(doc => doc.error) ?? [];
   const pending = files.filter(doc => doc.count);
   const shared = pending.find(doc => doc.page === PROJECT_PAGE);
@@ -113,6 +113,10 @@ function renderFiles(previous) {
   el('issues').textContent = [t.invalid, ...invalid.map(doc => `${doc.file} · ${doc.error}`)].join('\n');
   el('issues').hidden = !invalid.length;
 
+  el('picker').hidden = !pending.length;
+  // While it is hidden, the list remembers the page for the next read that finds tasks.
+  if (!pending.length) return;
+  const previous = el('page').value;
   const options = pending.map(doc => {
     const title = doc === shared ? t.all : doc.page;
     const count = doc.count + (doc === shared ? 0 : (shared?.count ?? 0));
@@ -120,14 +124,12 @@ function renderFiles(previous) {
   });
   el('page').replaceChildren(...options);
   const first = pending.find(doc => doc !== shared) ?? shared;
-  el('page').value = (pending.find(doc => doc.page === previous) ?? first)?.page;
-  el('picker').hidden = !pending.length;
+  el('page').value = (pending.find(doc => doc.page === previous) ?? first).page;
 }
 
 async function refresh() {
   const ticket = ++generation;
   const current = () => ticket === generation;
-  const previous = el('page').value;
   results = undefined;
   readError = undefined;
   files = [];
@@ -145,7 +147,7 @@ async function refresh() {
     if (!current()) return;
     readError = error;
   }
-  renderFiles(previous);
+  renderFiles();
   selectPage();
 }
 
@@ -204,6 +206,7 @@ host.onReady(ctx => {
   }
   el('refresh').title = t.refresh;
   el('refresh').setAttribute('aria-label', t.refresh);
+  renderFiles();
   renderGroups();
 });
 
