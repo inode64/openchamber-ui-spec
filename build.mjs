@@ -23,9 +23,10 @@ await writeFile(
 
 await mkdir('dist/panel', { recursive: true });
 for (const file of ['index.html', 'style.css']) await cp(`panel/${file}`, `dist/panel/${file}`);
+const outfile = 'dist/panel/main.js';
 const { metafile } = await build({
   entryPoints: ['src/panel.js'],
-  outfile: 'dist/panel/main.js',
+  outfile,
   platform: 'browser',
   format: 'iife',
   target: 'es2022',
@@ -41,7 +42,7 @@ await writeFile(
 await cp('LICENSE', 'dist/LICENSE');
 // esbuild lists the packages it bundled, but not the one whose schema became the validator.
 const packages = new Set(['node_modules/@inode64/ui-spec']);
-for (const file of Object.keys(metafile.outputs['dist/panel/main.js'].inputs)) {
+for (const file of Object.keys(metafile.outputs[outfile].inputs)) {
   const [folder] = file.match(/^.*node_modules\/(@[^/]+\/)?[^/]+/) ?? [];
   if (folder) packages.add(folder);
 }
@@ -52,5 +53,5 @@ for (const folder of [...packages].sort()) {
 await writeFile('dist/NOTICE', notices.join('\n\n'));
 
 // OpenChamber loads Git installs from the repository root without running npm.
-await cp('dist/panel/main.js', 'panel/main.js');
+await cp(outfile, 'panel/main.js');
 await cp('dist/NOTICE', 'NOTICE');
