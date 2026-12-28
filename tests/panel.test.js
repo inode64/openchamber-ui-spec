@@ -18,10 +18,11 @@ test('the panel script only looks up elements that index.html defines once', () 
   for (const id of used) assert.ok(ids.includes(id), `#${id} is missing from index.html`);
 });
 
-test('every translated element has a label', () => {
-  const keys = [...html.matchAll(/\sdata-t="([^"]+)"/g)].map(([, key]) => key);
-  assert.ok(keys.length);
-  for (const key of keys) assert.ok(Object.hasOwn(labels.en, key), `No label for data-t="${key}"`);
+test('index.html shows the English labels until OpenChamber sends the language', () => {
+  const texts = [...html.matchAll(/\sdata-t="([^"]+)"[^>]*>([^<]*)/g)];
+  assert.ok(texts.length);
+  for (const [, key, text] of texts) assert.equal(text.trim(), labels.en[key], `data-t="${key}"`);
+  assert.ok(html.includes(` title="${labels.en.refresh}" aria-label="${labels.en.refresh}"`));
 });
 
 test('the stylesheet only uses theme variables that OpenChamber sets', () => {

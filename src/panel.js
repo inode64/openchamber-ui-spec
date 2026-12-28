@@ -10,7 +10,7 @@ const host = connectHost();
 /** @type {(id: string) => any} */
 const el = id => document.getElementById(id);
 /** @type {Labels} */
-let t;
+let t = labels.en;
 let project;
 let generation = 0;
 // The last read of ui-spec/: its files or the error that prevented it. Both are unset while it runs.

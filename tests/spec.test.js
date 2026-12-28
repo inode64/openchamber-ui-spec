@@ -117,6 +117,13 @@ test('reject invalid documents, aliases, collisions and inconsistent widths', ()
   assert.throws(() => parseSpec('index.yaml', 'version: 1\npage: !foo /'), /Unresolved tag/);
 });
 
+test('an element can have more rules than a call takes arguments', () => {
+  const [group] = checkout.groups;
+  const rules = Array(200_000).fill('Same');
+  const page = { ...checkout, groups: [{ ...group, context: { ...group.context, rules } }] };
+  assert.equal(promptFor([page], new Set(group.tasks)).match(/^Rule: Same$/gm).length, rules.length);
+});
+
 test('the schema allows a page without elements', () => {
   const page = parseSpec('index.yaml', 'version: 1\npage: /');
   assert.deepEqual(page.groups, []);
