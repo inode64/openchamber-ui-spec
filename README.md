@@ -44,7 +44,7 @@ If the browser and the OpenChamber server use different checkouts, choose **Copy
 
 - OpenChamber groups file reads and writes under the `files` permission. This extension only lists `ui-spec/` and reads its direct `*.yaml` files in the active project, following symbolic links that stay inside it. It never writes files, clears tasks or sends messages.
 - The panel lists pages with pending tasks. Shared changes from `@global.yaml` can also be reviewed separately. Matching rules and context follow the element key or selector and compatible views.
-- Invalid pages are flagged and skipped. An unreadable or invalid `@global.yaml` blocks project prompts to avoid losing shared rules. Check the files with `npx @inode64/ui-spec --uv check --pending --revisions`. The reader rejects YAML aliases and files larger than 1 MiB.
+- Invalid pages are flagged and skipped. An unreadable or invalid `@global.yaml` blocks project prompts to avoid losing shared rules. Check the files with `npx @inode64/ui-spec --uv check --pending --revisions`. The panel is stricter than that check: it also rejects YAML aliases, custom tags and fields left empty, such as `rules:` without a value. Both reject files larger than 1 MiB.
 - OpenChamber limits draft additions to 16,000 characters and clipboard copies to 32,000. Select fewer tasks or shorten pasted text if needed. Review annotations from untrusted sources before sharing them with an agent.
 
 ## Build and verify
