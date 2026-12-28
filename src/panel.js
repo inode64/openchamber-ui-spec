@@ -57,6 +57,23 @@ function make(tag, ...children) {
   return node;
 }
 
+function taskRow(task) {
+  const check = make('input');
+  check.type = 'checkbox';
+  check.checked = selected.has(task);
+  check.onchange = () => {
+    if (check.checked) selected.add(task);
+    else selected.delete(task);
+    update();
+  };
+  const content = make('div', make('small', task.field ?? `Chat · ${task.message}`));
+  if (task.field) content.append(make('del', value(task.before)), ' → ', value(task.after));
+  else content.append(task.text);
+  const row = make('label', check, content);
+  row.className = 'task';
+  return row;
+}
+
 function renderGroups() {
   const box = el('groups');
   box.replaceChildren();
@@ -66,22 +83,7 @@ function renderGroups() {
       const scope = [doc.page === PROJECT_PAGE ? t.shared : doc.page, context.view, context.label || key];
       const detail = scope.filter(Boolean).join(' · ');
       const card = make('article', make('h3', make('code', context.selector), make('small', detail)));
-      for (const task of pending) {
-        const check = make('input');
-        check.type = 'checkbox';
-        check.checked = selected.has(task);
-        check.onchange = () => {
-          if (check.checked) selected.add(task);
-          else selected.delete(task);
-          update();
-        };
-        const content = make('div', make('small', task.field ?? `Chat · ${task.message}`));
-        if (task.field) content.append(make('del', value(task.before)), ' → ', value(task.after));
-        else content.append(task.text);
-        const row = make('label', check, content);
-        row.className = 'task';
-        card.append(row);
-      }
+      for (const task of pending) card.append(taskRow(task));
       box.append(card);
     }
   }

@@ -42,6 +42,28 @@ function checkWidths(widths) {
 }
 
 /**
+ * @param {Before} before
+ * @param {Group['context']} current
+ * @returns {FieldTask[]}
+ */
+function fieldTasks(before, current) {
+  const tasks = [];
+  for (const [field, old] of Object.entries(before)) {
+    if (field === 'devices') {
+      for (const [device, text] of Object.entries(old)) {
+        const after = current.devices?.[/** @type {Device} */ (device)] || null;
+        tasks.push({ field: `devices.${device}`, before: text, after });
+      }
+    } else {
+      // The schema allows no other fields in before.
+      const after = current[/** @type {Exclude<keyof Before, 'devices'>} */ (field)] || null;
+      tasks.push({ field, before: old, after });
+    }
+  }
+  return tasks;
+}
+
+/**
  * @param {string} file
  * @param {string} source
  * @returns {Doc}
@@ -82,21 +104,8 @@ export function parseSpec(file, source) {
     const { chat = [], before = {}, ...context } = element;
     checkWidths(context.breakpoints);
     checkWidths(before.breakpoints);
-    /** @type {Task[]} */
-    const tasks = chat.map((text, index) => ({ message: index + 1, text }));
-    for (const [field, value] of Object.entries(before)) {
-      if (field === 'devices') {
-        for (const [device, old] of Object.entries(value)) {
-          const current = element.devices?.[/** @type {Device} */ (device)];
-          tasks.push({ field: `devices.${device}`, before: old, after: current || null });
-        }
-      } else {
-        // The schema allows no other fields in before.
-        const current = element[/** @type {Exclude<keyof Before, 'devices'>} */ (field)];
-        tasks.push({ field, before: value, after: current || null });
-      }
-    }
-    return { key, context, tasks };
+    const requests = chat.map((text, index) => ({ message: index + 1, text }));
+    return { key, context, tasks: [...requests, ...fieldTasks(before, context)] };
   });
   return {
     file,
