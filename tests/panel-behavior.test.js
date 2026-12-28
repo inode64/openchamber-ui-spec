@@ -20,7 +20,7 @@ async function open({ files, locale = 'en', surface = 'panel', silent = false })
   virtualConsole.on('jsdomError', error => errors.push(error));
   // A message event only accepts another window as its source.
   const { window: parent } = new JSDOM();
-  const host = { files, listError: null, sent: [], pending: 0, answer: null };
+  const host = { files, listError: null, listDelay: 1, sent: [], pending: 0 };
   const { window } = await JSDOM.fromFile('dist/panel/index.html', {
     runScripts: 'dangerously',
     resources: 'usable',
@@ -36,19 +36,20 @@ async function open({ files, locale = 'en', surface = 'panel', silent = false })
     'file-read': ({ path }) => ({ content: host.files[path.replace('ui-spec/', '')] })
   };
   const tokens = new Proxy({}, { get: () => '' });
-  const ready = language => {
+  const ready = (language, directory = '/srv/shop') => {
     const theme = { mode: 'light', tokens };
-    post({ type: 'ready', payload: { theme, locale: language, directory: '/srv/shop', surface, settings: {} } });
+    post({ type: 'ready', payload: { theme, locale: language, directory, surface, settings: {} } });
   };
   parent.postMessage = async ({ type, id, payload }) => {
     if (type === 'hello') return silent || ready(locale);
     // Copy the payload into this realm, where assert can compare it.
     host.sent.push({ type, payload: structuredClone(payload) });
     host.pending++;
-    await wait(1);
+    const answer = answers[type]?.(payload);
+    await wait(type === 'file-list' ? host.listDelay : 1);
     host.pending--;
     if (type === 'file-list' && host.listError) return post({ type: 'result', id, ok: false, ...host.listError });
-    post({ type: 'result', id, ok: true, payload: answers[type]?.(payload) });
+    post({ type: 'result', id, ok: true, payload: answer });
   };
   await once(window, 'load');
   const el = id => window.document.getElementById(id);
@@ -67,10 +68,16 @@ test('refreshing keeps the page when reads overlap, fail or find invalid project
   el('page').value = '/cart';
   el('page').dispatchEvent(new window.Event('change'));
 
+  // The first of two reads answers last, with an empty list.
+  host.files = {};
+  host.listDelay = 30;
   el('refresh').click();
+  host.files = pages;
+  host.listDelay = 1;
   el('refresh').click();
   await settle();
   assert.equal(el('page').value, '/cart');
+  assert.match(el('text').textContent, /"Two"/);
 
   host.listError = { code: 'HOST_TIMEOUT', error: 'Host did not answer in time.' };
   el('refresh').click();
@@ -118,15 +125,29 @@ test('clicks before the first answer from OpenChamber do nothing wrong', async (
   assert.equal(el('summary').textContent, '1 / 1 seleccionadas');
 });
 
-test('adding to the draft appends the visible prompt and closes the dialog', async () => {
-  const { host, el, settle } = await open({ files: pages, surface: 'dialog' });
-  host.sent = [];
-  el('insert').click();
-  assert.ok(el('insert').disabled);
+test('a prompt pasted before the first answer stays until the project changes', async () => {
+  const { window, el, ready, settle } = await open({ files: pages, silent: true });
+  el('pasted').click();
+  el('input').value = 'My note';
+  el('input').dispatchEvent(new window.Event('input'));
+  ready('en');
   await settle();
-  assert.deepEqual(host.sent, [
-    { type: 'compose', payload: { text: el('text').textContent, mode: 'append' } },
-    { type: 'close', payload: undefined }
-  ]);
-  assert.equal(el('status').textContent, 'Added to draft');
+  assert.deepEqual([el('input').value, el('paste').hidden, el('insert').disabled], ['My note', false, false]);
+
+  ready('en', '/srv/other');
+  await settle();
+  assert.deepEqual([el('input').value, el('paste').hidden], ['', true]);
+});
+
+test('adding to the draft appends the visible prompt and closes only the dialog', async () => {
+  for (const surface of ['dialog', 'panel']) {
+    const { host, el, settle } = await open({ files: pages, surface });
+    host.sent = [];
+    el('insert').click();
+    assert.ok(el('insert').disabled);
+    await settle();
+    const compose = { type: 'compose', payload: { text: el('text').textContent, mode: 'append' } };
+    assert.deepEqual(host.sent, surface === 'dialog' ? [compose, { type: 'close', payload: undefined }] : [compose]);
+    assert.equal(el('status').textContent, 'Added to draft');
+  }
 });

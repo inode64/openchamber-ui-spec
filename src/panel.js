@@ -214,12 +214,15 @@ host.onReady(ctx => {
 
 host.onDirectory(directory => {
   if (directory === project) return;
+  // The first answer replaces no project, and the user may have pasted a prompt already.
+  if (project !== undefined) {
+    el('input').value = '';
+    el('preview').open = false;
+    el('page').replaceChildren();
+    mode(false);
+  }
   project = directory;
   el('project').textContent = directory?.split(/[\\/]/).filter(Boolean).at(-1) ?? '';
-  el('input').value = '';
-  el('preview').open = false;
-  el('page').replaceChildren();
-  mode(false);
   // refresh() shows its own errors in the panel.
   void refresh();
 });

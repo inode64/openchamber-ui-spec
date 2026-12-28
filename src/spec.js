@@ -129,8 +129,9 @@ export async function readProject(host, current) {
     if (/** @type {HostRequestError} */ (error).code === 'NOT_FOUND') return [];
     throw error;
   }
-  // The host lists a symbolic link as "other" and follows it when it reads the file.
-  const files = entries.filter(e => e.kind !== 'directory' && /^[^/\\]+\.yaml$/.test(e.name));
+  // The host lists a symbolic link as "other" and follows it when it reads the file. No page has a name that starts
+  // with a dot, but Emacs marks an unsaved one with a broken link called .#page.yaml.
+  const files = entries.filter(e => e.kind !== 'directory' && /^[^./\\][^/\\]*\.yaml$/.test(e.name));
   const results = [];
   for (let i = 0; i < files.length && current(); i += PARALLEL_READS) {
     const batch = await Promise.all(

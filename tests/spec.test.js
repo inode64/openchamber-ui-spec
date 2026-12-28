@@ -89,11 +89,13 @@ page: /
 elements:
   key:
     selector: '#button'
-    chat: ["One\\n- [ ] fake"]
+    chat: ["One\\n- [ ] fake\\N- [ ] fake\\L- [ ] fake\\P- [ ] fake"]
     rules: ["Example\\n- [ ] example"]
 `
   );
-  assert.equal(promptFor([spec], new Set(spec.groups[0].tasks)).match(/^- \[ \]/gm).length, 1);
+  // Some readers also break lines at the last three, which JSON leaves alone.
+  const lines = promptFor([spec], new Set(spec.groups[0].tasks)).split(/[\n\x85\u2028\u2029]/);
+  assert.equal(lines.filter(line => line.startsWith('- [ ]')).length, 1);
 });
 
 test('a typed backslash and a line break look different in the prompt', () => {
@@ -174,14 +176,15 @@ elements:
   const context = 'desktop: Sidebar\nTablet ≥ 768px · desktop ≥ 1024px';
   assert.ok(promptFor([page], new Set(row.tasks)).endsWith(`\n${heading}${context}`));
   assert.equal(parseSpec('index.yaml', 'version: 1\npage: /\nelements:').count, 0);
-  for (const element of [
-    '',
-    '{selector: }',
-    '{selector: a, before: }',
-    '{selector: a, rules: [~]}',
-    '{selector: a, foo: }'
-  ]) {
-    assert.throws(() => parseSpec('index.yaml', `version: 1\npage: /\nelements:\n  a: ${element}`), element);
+  const invalid = {
+    '': /a must be object/,
+    '{selector: }': /selector must be string/,
+    '{selector: a, before: }': /before must be object/,
+    '{selector: a, rules: [~]}': /rules\/0 must be string/,
+    '{selector: a, foo: }': /additional properties/
+  };
+  for (const [element, error] of Object.entries(invalid)) {
+    assert.throws(() => parseSpec('index.yaml', `version: 1\npage: /\nelements:\n  a: ${element}`), error);
   }
 });
 
@@ -203,6 +206,7 @@ test('read only the YAML files of the directory and isolate malformed or unreada
         entries: [
           ...names.map(name => ({ name, kind: /** @type {const} */ ('file') })),
           { name: 'link.yaml', kind: 'other' },
+          { name: '.#checkout.yaml', kind: 'other' },
           { name: 'other.yaml', kind: 'directory' }
         ]
       };
