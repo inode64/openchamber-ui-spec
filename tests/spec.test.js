@@ -124,6 +124,39 @@ test('an element can have more rules than a call takes arguments', () => {
   assert.equal(promptFor([page], new Set(group.tasks)).match(/^Rule: Same$/gm).length, rules.length);
 });
 
+test('an optional field without a value is absent, a required one is an error', () => {
+  const page = parseSpec(
+    'index.yaml',
+    `
+version: 1
+page: /
+breakpoints:
+elements:
+  bare: {selector: '#bare', view: , label: ~, description: null, breakpoints: , devices: , rules: , chat: }
+  row:
+    selector: '#row'
+    devices: {mobile: , desktop: Sidebar}
+    rules:
+    chat: [Show tax]
+`
+  );
+  const [bare, row] = page.groups;
+  assert.deepEqual(bare.tasks, []);
+  const heading = '## #row · key row\n- [ ] Chat 1 "Show tax"\n';
+  const context = 'desktop: Sidebar\nTablet ≥ 768px · desktop ≥ 1024px';
+  assert.ok(promptFor([page], new Set(row.tasks)).endsWith(`\n${heading}${context}`));
+  assert.equal(parseSpec('index.yaml', 'version: 1\npage: /\nelements:').count, 0);
+  for (const element of [
+    '',
+    '{selector: }',
+    '{selector: a, before: }',
+    '{selector: a, rules: [~]}',
+    '{selector: a, foo: }'
+  ]) {
+    assert.throws(() => parseSpec('index.yaml', `version: 1\npage: /\nelements:\n  a: ${element}`), element);
+  }
+});
+
 test('the schema allows a page without elements', () => {
   const page = parseSpec('index.yaml', 'version: 1\npage: /');
   assert.deepEqual(page.groups, []);

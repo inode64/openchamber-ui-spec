@@ -7,6 +7,15 @@ import pkg from './package.json' with { type: 'json' };
 
 // The sandbox disallows runtime compilation. Ship a validator for the upstream schema.
 const ajv = new Ajv({ code: { source: true }, ownProperties: true });
+// The schema describes the files that ui-spec writes. In the ones edited by hand, ui-spec check reads an optional
+// field without a value as absent. An empty before is the exception.
+const { element } = schema.$defs;
+for (const { properties, required = [] } of [schema, element, element.properties.devices]) {
+  for (const [field, rule] of Object.entries(properties)) {
+    if (field === 'before' || required.includes(field)) continue;
+    properties[field] = { anyOf: [rule, { type: 'null' }] };
+  }
+}
 await mkdir('generated', { recursive: true });
 await writeFile('generated/validate.cjs', standalone(ajv, ajv.compile(schema)));
 // Lets TypeScript treat validated data as a UI Spec document. @inode64/ui-spec defines the types, but its Spec

@@ -101,10 +101,10 @@ export function parseSpec(file, source) {
   }
   checkWidths(spec.breakpoints);
   const groups = Object.entries(spec.elements ?? {}).map(([key, element]) => {
-    const { chat = [], before = {}, ...context } = element;
+    const { chat, before = {}, ...context } = element;
     checkWidths(context.breakpoints);
     checkWidths(before.breakpoints);
-    const requests = chat.map((text, index) => ({ message: index + 1, text }));
+    const requests = (chat ?? []).map((text, index) => ({ message: index + 1, text }));
     return { key, context, tasks: [...requests, ...fieldTasks(before, context)] };
   });
   return {
@@ -164,7 +164,7 @@ function matches(group, other) {
  * @param {Breakpoints} widths
  */
 function describe(group, tasks, widths) {
-  const { selector, view, label, description, rules = [], devices = {}, breakpoints } = group.context;
+  const { selector, view, label, description, rules, devices, breakpoints } = group.context;
   const heading = [selector, view && `in ${view}`, `key ${group.key}`, !tasks.length && 'context only'];
   const lines = [`## ${heading.filter(Boolean).join(' · ')}`];
   for (const task of tasks) {
@@ -176,7 +176,7 @@ function describe(group, tasks, widths) {
   if (label) lines.push(`Label: ${label}`);
   const pending = new Set(group.tasks.map(task => task.field));
   if (description && !pending.has('description')) lines.push(`Description: ${description}`);
-  for (const [device, text] of Object.entries(devices)) {
+  for (const [device, text] of Object.entries(devices ?? {})) {
     if (text && !pending.has(`devices.${device}`)) lines.push(`${device}: ${text}`);
   }
   // An unselected edit of the widths leaves the original ones in force.
@@ -184,7 +184,7 @@ function describe(group, tasks, widths) {
   const own = /** @type {Breakpoints | null | undefined} */ (skipped ? skipped.before : breakpoints);
   const { tablet, desktop } = own ?? widths;
   lines.push(`Tablet ≥ ${tablet}px · desktop ≥ ${desktop}px`);
-  for (const rule of rules) lines.push(`Rule: ${rule}`);
+  for (const rule of rules ?? []) lines.push(`Rule: ${rule}`);
   return lines;
 }
 
