@@ -19,7 +19,7 @@ import validate from '../generated/validate.cjs';
 /** @typedef {ChatTask | FieldTask} Task */
 /** @typedef {{ key: string, context: Omit<SpecElement, 'chat' | 'before'>, tasks: Task[] }} Group */
 /** @typedef {{ file: string, page: string, widths?: Breakpoints, groups: Group[], count: number, error?: undefined }} Doc */
-/** @typedef {{ file: string, error: string | undefined }} Invalid */
+/** @typedef {{ file: string, error: string }} Invalid */
 
 /** The page that holds the rules and tasks shared by the whole project. */
 export const PROJECT_PAGE = '@global';
@@ -129,9 +129,7 @@ export async function readProject(host, current) {
           const { content } = await host.readFile(`ui-spec/${name}`);
           return parseSpec(name, content);
         } catch (error) {
-          // The host can reject without text: show its code then.
-          const { message, code } = /** @type {{ message?: string, code?: string }} */ (error);
-          return { file: name, error: message || code };
+          return { file: name, error: /** @type {Error} */ (error).message };
         }
       })
     );

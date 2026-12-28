@@ -23,14 +23,15 @@ await writeFile(
 
 await mkdir('dist/panel', { recursive: true });
 for (const file of ['index.html', 'style.css']) await cp(`panel/${file}`, `dist/panel/${file}`);
-await build({
+const { metafile } = await build({
   entryPoints: ['src/panel.js'],
   outfile: 'dist/panel/main.js',
   platform: 'browser',
   format: 'iife',
   target: 'es2022',
   bundle: true,
-  minify: true
+  minify: true,
+  metafile: true
 });
 const { name, version, description, license, repository, openchamber } = pkg;
 await writeFile(
@@ -38,9 +39,15 @@ await writeFile(
   `${JSON.stringify({ name, version, description, license, repository, openchamber }, null, 2)}\n`
 );
 await cp('LICENSE', 'dist/LICENSE');
+// esbuild lists the packages it bundled, but not the one whose schema became the validator.
+const packages = new Set(['node_modules/@inode64/ui-spec']);
+for (const file of Object.keys(metafile.outputs['dist/panel/main.js'].inputs)) {
+  const [folder] = file.match(/^.*node_modules\/(@[^/]+\/)?[^/]+/) ?? [];
+  if (folder) packages.add(folder);
+}
 const notices = [];
-for (const dependency of ['@openchamber/sdk', '@inode64/ui-spec', 'yaml', 'ajv', 'fast-deep-equal', 'zod']) {
-  notices.push(dependency, await readFile(`node_modules/${dependency}/LICENSE`, 'utf8'));
+for (const folder of [...packages].sort()) {
+  notices.push(folder.replace(/^.*node_modules\//, ''), await readFile(`${folder}/LICENSE`, 'utf8'));
 }
 await writeFile('dist/NOTICE', notices.join('\n\n'));
 

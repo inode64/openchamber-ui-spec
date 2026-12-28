@@ -140,7 +140,7 @@ test('read only ordinary YAML files and isolate malformed or unreadable pages', 
     },
     readFile: async path => {
       seen.push(path);
-      if (path.endsWith('large.yaml')) throw new HostRequestError('FILE_TOO_LARGE', '');
+      if (path.endsWith('large.yaml')) throw new HostRequestError('FILE_TOO_LARGE', 'File is too large.');
       return { content: path.endsWith('bad.yaml') ? 'broken: [' : sample };
     }
   };
@@ -148,7 +148,7 @@ test('read only ordinary YAML files and isolate malformed or unreadable pages', 
   assert.deepEqual(seen, ['ui-spec/checkout.yaml', 'ui-spec/bad.yaml', 'ui-spec/large.yaml']);
   assert.equal('count' in valid ? valid.count : valid.error, 2);
   assert.ok(invalid.error);
-  assert.equal(unreadable.error, 'FILE_TOO_LARGE');
+  assert.equal(unreadable.error, 'File is too large.');
   assert.deepEqual(await readProject(host, () => false), []);
 });
 
