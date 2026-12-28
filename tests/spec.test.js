@@ -96,6 +96,34 @@ elements:
   assert.equal(promptFor([spec], new Set(spec.groups[0].tasks)).match(/^- \[ \]/gm).length, 1);
 });
 
+test('a typed backslash and a line break look different in the prompt', () => {
+  const page = parseSpec(
+    'index.yaml',
+    `
+version: 1
+page: /
+elements:
+  a:
+    selector: '#a'
+    label: 'C:\\new'
+    description: "one\\ntwo"
+    devices: {mobile: 'a\\b'}
+    rules: ['Join with \\n', "Join with\\nand trim"]
+    chat: ['Split at \\n']
+`
+  );
+  const prompt = promptFor([page], new Set(page.groups[0].tasks));
+  assert.deepEqual(prompt.split('\n').slice(-7), [
+    String.raw`- [ ] Chat 1 "Split at \\n"`,
+    String.raw`Label: C:\\new`,
+    String.raw`Description: one\ntwo`,
+    String.raw`mobile: a\\b`,
+    'Tablet ≥ 768px · desktop ≥ 1024px',
+    String.raw`Rule: Join with \\n`,
+    String.raw`Rule: Join with\nand trim`
+  ]);
+});
+
 test('reject invalid documents, aliases, collisions and inconsistent widths', () => {
   assert.equal(fileName('/order/:id/'), 'order_id.yaml');
   for (const extra of [
