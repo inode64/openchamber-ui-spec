@@ -1,7 +1,7 @@
 import { connectHost, GUEST_CLIPBOARD_TEXT_MAX, GUEST_COMPOSE_TEXT_MAX } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
 import { labels } from './labels.js';
-import { promptFor, readProject } from './spec.js';
+import { fileName, PROJECT_PAGE, promptFor, readProject } from './spec.js';
 
 /** @import { Labels } from './labels.js' */
 
@@ -9,14 +9,17 @@ const host = connectHost();
 // index.html defines these elements: the type checker cannot tell a <select> from a <div>.
 /** @type {(id: string) => any} */
 const el = id => document.getElementById(id);
-const selected = new Set();
 /** @type {Labels} */
 let t;
 let project;
 let generation = 0;
+// The last read of ui-spec/: its files or the error that prevented it. Both are unset while it runs.
+let results;
+let readError;
 let files = [];
 let docs = [];
 let tasks = [];
+let selected = new Set();
 let paste = false;
 let busy = false;
 let dialog = false;
@@ -47,26 +50,24 @@ function value(item) {
   return item;
 }
 
+// append() adds strings as text, so annotations cannot inject markup.
+function make(tag, ...children) {
+  const node = document.createElement(tag);
+  node.append(...children);
+  return node;
+}
+
 function renderGroups() {
   const box = el('groups');
   box.replaceChildren();
   for (const doc of docs) {
     for (const { key, context, tasks: pending } of doc.groups) {
       if (!pending.length) continue;
-      const card = document.createElement('article');
-      const heading = document.createElement('h3');
-      const code = document.createElement('code');
-      code.textContent = context.selector;
-      const detail = document.createElement('small');
-      detail.textContent = [doc.page === '@global' ? t.shared : doc.page, context.view, context.label || key]
-        .filter(Boolean)
-        .join(' · ');
-      heading.append(code, detail);
-      card.append(heading);
+      const scope = [doc.page === PROJECT_PAGE ? t.shared : doc.page, context.view, context.label || key];
+      const detail = scope.filter(Boolean).join(' · ');
+      const card = make('article', make('h3', make('code', context.selector), make('small', detail)));
       for (const task of pending) {
-        const row = document.createElement('label');
-        row.className = 'task';
-        const check = document.createElement('input');
+        const check = make('input');
         check.type = 'checkbox';
         check.checked = selected.has(task);
         check.onchange = () => {
@@ -74,16 +75,11 @@ function renderGroups() {
           else selected.delete(task);
           update();
         };
-        const content = document.createElement('div');
-        const title = document.createElement('small');
-        title.textContent = task.field ?? `Chat · ${task.message}`;
-        content.append(title);
-        if (task.field) {
-          const old = document.createElement('del');
-          old.textContent = value(task.before);
-          content.append(old, ' → ', value(task.after));
-        } else content.append(task.text);
-        row.append(check, content);
+        const content = make('div', make('small', task.field ?? `Chat · ${task.message}`));
+        if (task.field) content.append(make('del', value(task.before)), ' → ', value(task.after));
+        else content.append(task.text);
+        const row = make('label', check, content);
+        row.className = 'task';
         card.append(row);
       }
       box.append(card);
@@ -93,55 +89,64 @@ function renderGroups() {
 }
 
 function selectPage() {
-  docs = files.filter(doc => doc.page === el('page').value || doc.page === '@global');
+  docs = files.filter(doc => doc.page === el('page').value || doc.page === PROJECT_PAGE);
   tasks = docs.flatMap(doc => doc.groups.flatMap(group => group.tasks));
-  selected.clear();
-  for (const task of tasks) selected.add(task);
+  selected = new Set(tasks);
   renderGroups();
+}
+
+/** Shows the pages with tasks, or why there are none, and the files that need a fix. */
+function renderFiles(previous) {
+  const invalid = results?.filter(doc => doc.error) ?? [];
+  const pending = files.filter(doc => doc.count);
+  const shared = pending.find(doc => doc.page === PROJECT_PAGE);
+
+  let notice = '';
+  if (!project) notice = t.noProject;
+  else if (readError) notice = readError.code === 'NOT_GRANTED' ? t.denied : readError.message;
+  else if (!results) notice = t.loading;
+  else if (!results.length) notice = t.noFiles;
+  else if (!pending.length && !invalid.length) notice = t.done;
+  el('empty').textContent = notice;
+  el('empty').hidden = !notice;
+
+  el('issues').textContent = [t.invalid, ...invalid.map(doc => `${doc.file} · ${doc.error}`)].join('\n');
+  el('issues').hidden = !invalid.length;
+
+  const options = pending.map(doc => {
+    const title = doc === shared ? t.all : doc.page;
+    const count = doc.count + (doc === shared ? 0 : (shared?.count ?? 0));
+    return new Option(`${title}  ·  ${count}`, doc.page);
+  });
+  el('page').replaceChildren(...options);
+  const first = pending.find(doc => doc !== shared) ?? shared;
+  el('page').value = (pending.find(doc => doc.page === previous) ?? first)?.page;
+  el('picker').hidden = !pending.length;
 }
 
 async function refresh() {
   const ticket = ++generation;
   const current = () => ticket === generation;
   const previous = el('page').value;
+  results = undefined;
+  readError = undefined;
   files = [];
-  el('picker').hidden = true;
-  el('issues').hidden = true;
-  el('empty').hidden = false;
-  el('empty').textContent = project ? t.loading : t.noProject;
-  el('page').replaceChildren();
+  renderFiles();
   selectPage();
   if (!project) return;
   try {
-    const results = await readProject(host, current);
+    const read = await readProject(host, current);
     if (!current()) return;
-    const invalid = results.filter(doc => doc.error);
-    if (invalid.length) {
-      el('issues').hidden = false;
-      el('issues').textContent = [t.invalid, ...invalid.map(doc => `${doc.file} · ${doc.error}`)].join('\n');
-    }
+    results = read;
     // Never present a partial prompt when the project rules could not be read.
-    if (!invalid.some(doc => doc.file === '@global.yaml')) files = results.filter(doc => !doc.error);
-    const pending = files.filter(doc => doc.count);
-    if (!pending.length) {
-      el('empty').textContent = !results.length ? t.noFiles : invalid.length ? '' : t.done;
-      el('empty').hidden = Boolean(invalid.length);
-      return;
-    }
-    const shared = pending.find(doc => doc.page === '@global');
-    for (const doc of pending) {
-      const title = doc === shared ? t.all : doc.page;
-      const count = doc.count + (doc === shared ? 0 : (shared?.count ?? 0));
-      el('page').add(new Option(`${title}  ·  ${count}`, doc.page));
-    }
-    el('page').value =
-      pending.find(doc => doc.page === previous)?.page ?? pending.find(doc => doc !== shared)?.page ?? shared.page;
-    el('empty').hidden = true;
-    el('picker').hidden = false;
-    selectPage();
+    const usable = !results.some(doc => doc.error && doc.file === fileName(PROJECT_PAGE));
+    if (usable) files = results.filter(doc => !doc.error);
   } catch (error) {
-    if (current()) el('empty').textContent = error.code === 'NOT_GRANTED' ? t.denied : error.message;
+    if (!current()) return;
+    readError = error;
   }
+  renderFiles(previous);
+  selectPage();
 }
 
 function mode(usePaste) {
@@ -183,9 +188,7 @@ el('input').oninput = update;
 el('copy').onclick = () => deliver(true);
 el('insert').onclick = () => deliver(false);
 el('toggle').onclick = () => {
-  const all = selected.size === tasks.length;
-  selected.clear();
-  if (!all) for (const task of tasks) selected.add(task);
+  selected = new Set(selected.size === tasks.length ? [] : tasks);
   renderGroups();
 };
 
