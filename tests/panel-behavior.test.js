@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { JSDOM, VirtualConsole } from 'jsdom';
 
-// These tests run the built panel, so npm test builds it first.
+// These tests run the built panel, so pnpm test builds it first.
 
 /** @param {string} page @param {string} chat */
 const spec = (page, chat) => `{version: 1, page: ${page}, elements: {a: {selector: '#a', chat: [${chat}]}}}`;

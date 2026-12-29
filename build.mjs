@@ -55,12 +55,13 @@ for (const file of Object.keys(metafile.outputs[outfile].inputs)) {
   const [folder] = file.match(/^.*node_modules\/(@[^/]+\/)?[^/]+/) ?? [];
   if (folder) packages.add(folder);
 }
+// Sort by package name so the pnpm store layout cannot change the shipped notices.
 const notices = [];
-for (const folder of [...packages].sort()) {
-  notices.push(folder.replace(/^.*node_modules\//, ''), await readFile(`${folder}/LICENSE`, 'utf8'));
+for (const [packageName, folder] of [...packages].map(path => [path.replace(/^.*node_modules\//, ''), path]).sort()) {
+  notices.push(packageName, await readFile(`${folder}/LICENSE`, 'utf8'));
 }
 await writeFile('dist/NOTICE', notices.join('\n\n'));
 
-// OpenChamber loads Git installs from the repository root without running npm.
+// OpenChamber loads Git installs from the repository root without installing dependencies.
 await cp(outfile, 'panel/main.js');
 await cp('dist/NOTICE', 'NOTICE');

@@ -2,6 +2,7 @@
   "name": "@inode64/openchamber-ui-spec",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.31.0",
   "description": "Review UI Spec annotations and add selected UI changes to an OpenChamber chat draft.",
   "license": "MIT",
   "type": "module",
@@ -12,10 +13,10 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "esbuild node_modules/@openchamber/sdk/scripts/check-guest.ts --bundle --platform=node --format=esm --outfile=generated/check.mjs && node generated/check.mjs . && node generated/check.mjs dist",
-    "test": "npm run build && npm run check && tsc && tsc -p tsconfig.strict.json && node --test --experimental-test-coverage \"--test-coverage-include=src/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
+    "test": "pnpm run build && pnpm run check && tsc && tsc -p tsconfig.strict.json && node --test --experimental-test-coverage \"--test-coverage-include=src/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
-    "bundle": "npm test && cd dist && zip -q -FS ../openchamber-ui-spec.zip package.json panel/index.html panel/main.js panel/style.css LICENSE NOTICE"
+    "bundle": "pnpm test && cd dist && zip -q -FS ../openchamber-ui-spec.zip package.json panel/index.html panel/main.js panel/style.css LICENSE NOTICE"
   },
   "openchamber": {
     "apiVersion": 1,
