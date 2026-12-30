@@ -257,6 +257,33 @@ test('choosing a configured site opens its address, and the button opens the one
   assert.deepEqual([el('sites').hidden, el('issues').hidden, el('site').value], [true, true, '']);
 });
 
+test('the keys that change a closed list leave the site for the button', async () => {
+  const config = '{version: 1, browser: {url: [https://a.example, https://b.example, https://c.example]}}';
+  const { host, window, el, settle } = await open({ files: {}, config });
+  const opened = () => host.sent.filter(({ type }) => type === 'open-url').map(({ payload }) => payload.url);
+  const change = index => {
+    el('site').selectedIndex = index;
+    el('site').dispatchEvent(new window.Event('change'));
+  };
+  // The browser changes the site while it handles the key: the arrows on keydown and the letters on keypress.
+  for (const [index, type] of ['keydown', 'keypress'].entries()) {
+    el('site').dispatchEvent(new window.KeyboardEvent(type));
+    change(index + 1);
+    await settle();
+  }
+  assert.deepEqual(opened(), []);
+  el('visit').click();
+  await settle();
+  assert.deepEqual(opened(), ['https://c.example']);
+
+  // With the list open, the choice arrives later than the key that opened it.
+  el('site').dispatchEvent(new window.KeyboardEvent('keydown'));
+  await settle();
+  change(0);
+  await settle();
+  assert.deepEqual(opened(), ['https://c.example', 'https://a.example']);
+});
+
 test('an invalid configuration says why and keeps the annotations', async () => {
   const { host, el, settle } = await open({ files: pages, config: '{version: 1, browser: {url: http://a.example}}' });
   assert.match(el('issues').textContent, /^ui-spec\.config\.yaml · browser\.url: [^\n]+$/);

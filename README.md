@@ -61,6 +61,9 @@ Choose a site to open it, or **Open** for the one on screen. OpenChamber opens i
 a local address goes to the browser panel beside the chat. In a browser, the site opens in a new tab, where `localhost` is
 your computer and not the OpenChamber server. The panel cannot check whether a site is running.
 
+With the keyboard, press Space to open the list and Enter to choose. On the closed list, the arrows only change the site on
+screen, and **Open** opens it.
+
 The site opens without the inspector unless the application loads it. To annotate, launch the inspector as described below.
 
 ## From the browser to a chat

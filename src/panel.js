@@ -238,7 +238,20 @@ async function visit() {
   }
 }
 
-el('site').onchange = visit;
+// On a closed list, every arrow or letter changes the site while the browser handles the key. The user may only be
+// passing by, so the button opens the one they stop at.
+let stepping = false;
+for (const type of ['keydown', 'keypress']) {
+  el('site').addEventListener(type, () => {
+    stepping = true;
+    setTimeout(() => {
+      stepping = false;
+    });
+  });
+}
+el('site').onchange = () => {
+  if (!stepping) void visit();
+};
 el('visit').onclick = visit;
 el('page').onchange = selectPage;
 el('refresh').onclick = refresh;
