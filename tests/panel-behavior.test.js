@@ -12,15 +12,15 @@ const pages = { 'about.yaml': spec('/about', 'One'), 'cart.yaml': spec('/cart', 
 
 /**
  * Opens the panel in front of a host that answers from the fields of the returned object.
- * @param {{ files: Record<string, string>, locale?: string, surface?: string, silent?: boolean }} options
+ * @param {{ files: Record<string, string>, config?: string, locale?: string, surface?: string, silent?: boolean }} options
  */
-async function open({ files, locale = 'en', surface = 'panel', silent = false }) {
+async function open({ files, config, locale = 'en', surface = 'panel', silent = false }) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => errors.push(error));
   // A message event only accepts another window as its source.
   const { window: parent } = new JSDOM();
-  const host = { files, listError: null, listDelay: 1, sent: [], pending: 0 };
+  const host = { files, config, listError: null, openError: null, listDelay: 1, sent: [], pending: 0 };
   const { window } = await JSDOM.fromFile('dist/panel/index.html', {
     runScripts: 'dangerously',
     resources: 'usable',
@@ -45,10 +45,15 @@ async function open({ files, locale = 'en', surface = 'panel', silent = false })
     // Copy the payload into this realm, where assert can compare it.
     host.sent.push({ type, payload: structuredClone(payload) });
     host.pending++;
-    const answer = answers[type]?.(payload);
+    let answer = answers[type]?.(payload);
     await wait(type === 'file-list' ? host.listDelay : 1);
     host.pending--;
-    if (type === 'file-list' && host.listError) return post({ type: 'result', id, ok: false, ...host.listError });
+    let failure = { 'file-list': host.listError, 'open-url': host.openError }[type];
+    if (payload?.path === 'ui-spec.config.yaml') {
+      if (host.config === undefined) failure = { code: 'NOT_FOUND', error: 'File not found.' };
+      else answer = { content: host.config };
+    }
+    if (failure) return post({ type: 'result', id, ok: false, ...failure });
     post({ type: 'result', id, ok: true, payload: answer });
   };
   await once(window, 'load');
@@ -205,4 +210,64 @@ test('adding to the draft appends the visible prompt and closes only the dialog'
     assert.deepEqual(host.sent, surface === 'dialog' ? [compose, { type: 'close', payload: undefined }] : [compose]);
     assert.equal(el('status').textContent, 'Added to draft');
   }
+});
+
+test('choosing a configured site opens its address, and the button opens the one on screen', async () => {
+  const config =
+    '{version: 1, browser: {url: [https://a.example/login, https://b.example]}, development: {url: http://localhost:3000}}';
+  const { host, window, el, ready, settle } = await open({ files: {}, config });
+  const sites = ['https://a.example/login', 'https://b.example', 'http://localhost:3000'];
+  assert.deepEqual(
+    [...el('site').options].map(option => option.value),
+    sites
+  );
+  // The sites help to write the first annotation, so they do not depend on the saved ones.
+  assert.deepEqual([el('sites').hidden, el('empty').hidden, el('issues').hidden], [false, false, true]);
+  assert.ok(!host.sent.some(({ type }) => type === 'open-url'));
+
+  const opened = async action => {
+    host.sent = [];
+    action();
+    await settle();
+    return host.sent;
+  };
+  const choose = () => {
+    el('site').value = sites[2];
+    el('site').dispatchEvent(new window.Event('change'));
+  };
+  const visit = url => [{ type: 'open-url', payload: { url } }];
+  assert.deepEqual(await opened(() => el('visit').click()), visit(sites[0]));
+  assert.deepEqual(await opened(choose), visit(sites[2]));
+
+  // Neither another read nor another language opens a site or changes the chosen one.
+  el('refresh').click();
+  ready('es');
+  await settle();
+  assert.deepEqual([el('site').value, el('visit').textContent], [sites[2], 'Abrir']);
+  assert.ok(!host.sent.slice(1).some(({ type }) => type === 'open-url'));
+
+  host.openError = { code: 'HOST_REJECTED', error: 'No browser.' };
+  const toast = { type: 'toast', payload: { kind: 'error', message: 'No browser.' } };
+  assert.deepEqual(await opened(() => el('visit').click()), [...visit(sites[2]), toast]);
+
+  host.config = undefined;
+  ready('es', '/srv/other');
+  assert.ok(el('sites').hidden);
+  await settle();
+  assert.deepEqual([el('sites').hidden, el('issues').hidden, el('site').value], [true, true, '']);
+});
+
+test('an invalid configuration says why and keeps the annotations', async () => {
+  const { host, el, settle } = await open({ files: pages, config: '{version: 1, browser: {url: http://a.example}}' });
+  assert.match(el('issues').textContent, /^ui-spec\.config\.yaml · browser\.url: [^\n]+$/);
+  assert.deepEqual([el('issues').hidden, el('sites').hidden, el('page').value], [false, true, '/about']);
+
+  // ui-spec check does not read the configuration, so its advice only goes with the pages.
+  host.files = { ...pages, 'bad.yaml': 'broken: [' };
+  el('refresh').click();
+  await settle();
+  assert.match(
+    el('issues').textContent,
+    /^ui-spec\.config\.yaml · .+\nCheck the YAML with ui-spec check\.\nbad\.yaml · /
+  );
 });

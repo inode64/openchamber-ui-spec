@@ -152,6 +152,19 @@ textarea {
 .row {
   justify-content: space-between;
 }
+#sites {
+  margin-bottom: 0.6rem;
+}
+#sites .row {
+  margin-top: 0.35rem;
+}
+#sites select {
+  margin-top: 0;
+  min-width: 0;
+}
+#visit {
+  flex-shrink: 0;
+}
 #picker > .row {
   margin: 0.6rem 0 0.4rem;
 }

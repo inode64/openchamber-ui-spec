@@ -1,7 +1,16 @@
 import { connectHost, GUEST_CLIPBOARD_TEXT_MAX, GUEST_COMPOSE_TEXT_MAX } from '@openchamber/sdk';
 import { applyHostReady } from '@openchamber/sdk/ui';
 import { labels } from './labels.js';
-import { fileName, PROJECT_PAGE, pageOptions, promptFor, readProject, savedFields } from './spec.js';
+import {
+  CONFIG_FILE,
+  fileName,
+  PROJECT_PAGE,
+  pageOptions,
+  promptFor,
+  readProject,
+  readSites,
+  savedFields
+} from './spec.js';
 
 /** @import { Labels } from './labels.js' */
 
@@ -16,6 +25,8 @@ let generation = 0;
 // The last read of ui-spec/: its files or the error that prevented it. Both are unset while it runs.
 let results;
 let readError;
+/** @type {Awaited<ReturnType<typeof readSites>>} */
+let config = { sites: [] };
 let files = [];
 let docs = [];
 let tasks = [];
@@ -117,7 +128,14 @@ function selectPage() {
   renderGroups();
 }
 
-/** Shows the pages with annotations, or why there are none, and the files that need a fix. */
+/** Replaces the options of a list, and keeps the chosen one if it is still there. */
+function fill(list, options) {
+  const previous = list.value;
+  list.replaceChildren(...options);
+  if (options.some(option => option.value === previous)) list.value = previous;
+}
+
+/** Shows the sites, the pages with annotations, or why there are none, and the files that need a fix. */
 function renderFiles() {
   const invalid = results?.filter(doc => doc.error) ?? [];
   const options = pageOptions(files);
@@ -130,19 +148,29 @@ function renderFiles() {
   el('empty').textContent = notice;
   el('empty').hidden = !notice;
 
-  el('issues').textContent = [t.invalid, ...invalid.map(doc => `${doc.file} · ${doc.error}`)].join('\n');
-  el('issues').hidden = !invalid.length;
+  const issues = invalid.map(doc => `${doc.file} · ${doc.error}`);
+  if (issues.length) issues.unshift(t.invalid);
+  // ui-spec check does not read this file, so it goes before that advice.
+  if (config.error) issues.unshift(`${CONFIG_FILE} · ${config.error}`);
+  el('issues').textContent = issues.join('\n');
+  el('issues').hidden = !issues.length;
+
+  el('sites').hidden = !config.sites.length;
+  fill(
+    el('site'),
+    config.sites.map(site => new Option(site))
+  );
 
   el('picker').hidden = !options.length;
   // While it is hidden, the list remembers the page for the next read that finds annotations.
   if (!options.length) return;
-  const previous = el('page').value;
-  el('page').replaceChildren();
-  for (const { page, pending } of options) {
-    const title = page === PROJECT_PAGE ? t.all : page;
-    el('page').add(new Option(pending ? `${title}  ·  ${pending} ${t.pending}` : title, page));
-  }
-  if (options.some(option => option.page === previous)) el('page').value = previous;
+  fill(
+    el('page'),
+    options.map(({ page, pending }) => {
+      const title = page === PROJECT_PAGE ? t.all : page;
+      return new Option(pending ? `${title}  ·  ${pending} ${t.pending}` : title, page);
+    })
+  );
 }
 
 async function refresh() {
@@ -155,9 +183,10 @@ async function refresh() {
   selectPage();
   if (!project) return;
   try {
-    const read = await readProject(host, current);
+    const [read, defaults] = await Promise.all([readProject(host, current), readSites(host)]);
     if (!current()) return;
     results = read;
+    config = defaults;
     // Never present a partial prompt when the project rules could not be read.
     const usable = !results.some(doc => doc.error && doc.file === fileName(PROJECT_PAGE));
     if (usable) files = results.filter(doc => !doc.error);
@@ -200,6 +229,17 @@ async function deliver(copy) {
   if (!copy && dialog) await host.close().catch(() => {});
 }
 
+async function visit() {
+  try {
+    await host.openUrl(el('site').value);
+  } catch (error) {
+    // The status line is only on screen next to a prompt.
+    await host.toast({ kind: 'error', message: error.message }).catch(() => {});
+  }
+}
+
+el('site').onchange = visit;
+el('visit').onclick = visit;
 el('page').onchange = selectPage;
 el('refresh').onclick = refresh;
 el('saved').onclick = () => mode(false);
@@ -235,6 +275,7 @@ host.onDirectory(directory => {
     el('input').value = '';
     el('preview').open = false;
     el('page').replaceChildren();
+    config = { sites: [] };
     mode(false);
   }
   project = directory;

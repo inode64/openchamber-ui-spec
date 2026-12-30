@@ -41,6 +41,28 @@ The inspector can be closed while you read saved files. If the panel is empty, c
 exist in the same checkout **on the OpenChamber server**. Annotations stored only in a browser, including
 the hosted demo, are available through **Paste prompt**.
 
+## Open the site
+
+With [`ui-spec.config.yaml`](https://github.com/inode64/ui-spec/blob/main/docs/server.md#optional-defaults) in the project
+root, the panel shows a **Site** menu with the addresses of `browser.url` and `development.url`. Each `url` takes one address
+or a list.
+
+```yaml
+version: 1
+browser:
+  url: https://shop.example/login
+development:
+  url:
+    - http://localhost:3000
+    - http://localhost:8080
+```
+
+Choose a site to open it, or **Open** for the one on screen. OpenChamber opens it like a link in the chat. In the desktop app,
+a local address goes to the browser panel beside the chat. In a browser, the site opens in a new tab, where `localhost` is
+your computer and not the OpenChamber server. The panel cannot check whether a site is running.
+
+The site opens without the inspector unless the application loads it. To annotate, launch the inspector as described below.
+
 ## From the browser to a chat
 
 Start your application. From its project root, launch the UI Spec inspector with a trusted URL.
@@ -48,6 +70,8 @@ Start your application. From its project root, launch the UI Spec inspector with
 ```sh
 npx @inode64/ui-spec --uv open http://localhost:8080
 ```
+
+With a configured site, `open` and `open --dev` need no URL. A list of addresses requires UI Spec 1.1.0 or later.
 
 The inspector requires Chromium or Chrome for Testing. Use `--uv` with [uv](https://docs.astral.sh/uv/) installed, or omit it with Python 3.10+ and PyYAML 6 available.
 
@@ -60,7 +84,8 @@ If the browser and the OpenChamber server use different checkouts, choose **Copy
 
 ## Scope and permissions
 
-- OpenChamber groups file reads and writes under the `files` permission. This extension only lists `ui-spec/` and reads its direct `*.yaml` files in the active project, following symbolic links that stay inside it. It never writes files, clears tasks or sends messages.
+- OpenChamber groups file reads and writes under the `files` permission. This extension only lists `ui-spec/` and reads its direct `*.yaml` files and `ui-spec.config.yaml` in the active project, following symbolic links that stay inside it. It never writes files, clears tasks or sends messages.
+- A site only opens when you choose it. The menu shows the exact address, which must use HTTPS or be local, without credentials, as in `ui-spec open`. One invalid address hides the menu and shows the reason.
 - A draft includes selected tasks and their context. Shared rules and context match by element key or selector and compatible views.
 - Invalid pages are flagged and skipped. An unreadable or invalid `@global.yaml` blocks project prompts to avoid losing shared rules. Check the files with `npx @inode64/ui-spec --uv check --pending --revisions`. The panel is stricter than that check: it also rejects YAML aliases, custom tags and quoted or bracketed values that continue on a line without more indentation than their key. Both reject files larger than 1 MiB.
 - OpenChamber limits draft additions to 16,000 characters and clipboard copies to 32,000. Select fewer tasks or shorten pasted text if needed. Review annotations from untrusted sources before sharing them with an agent.

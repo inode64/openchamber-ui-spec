@@ -2,7 +2,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HostRequestError } from '@openchamber/sdk';
-import { fileName, pageOptions, parseSpec, promptFor, readProject, savedFields } from '../src/spec.js';
+import {
+  fileName,
+  pageOptions,
+  parseSites,
+  parseSpec,
+  promptFor,
+  readProject,
+  readSites,
+  savedFields
+} from '../src/spec.js';
 
 /** @import { HostClient } from '@openchamber/sdk' */
 
@@ -295,6 +304,84 @@ test('a missing directory is empty, access errors propagate', async () => {
     readProject(fail('NOT_GRANTED'), () => true),
     /NOT_GRANTED/
   );
+});
+
+test('the sites keep the order of ui-spec open, without repetitions', () => {
+  const config = `
+version: 1
+browser:
+  url: [https://shop.example/login, http://shop.localhost:8080]
+  panel: open
+development:
+  url: [http://localhost:3000, 'http://[::1]:3000', http://127.0.0.1, https://shop.example/login]
+`;
+  assert.deepEqual(parseSites(config), [
+    'https://shop.example/login',
+    'http://shop.localhost:8080',
+    'http://localhost:3000',
+    'http://[::1]:3000',
+    'http://127.0.0.1'
+  ]);
+  assert.deepEqual(parseSites('{version: 1, development: {url: http://localhost:3000}}'), ['http://localhost:3000']);
+  for (const empty of [
+    'version: 1',
+    '{version: 1, browser: }',
+    '{version: 1, browser: {url: }, development: {url: []}}'
+  ])
+    assert.deepEqual(parseSites(empty), []);
+});
+
+test('one address that ui-spec open rejects leaves no sites', () => {
+  const invalid = [
+    'http://shop.example',
+    'http://localhost.example',
+    'https://user@shop.example',
+    'https://*.shop.example',
+    'https://shop.example:99999',
+    'https://:secret@shop.example',
+    'https://shop.example\\@other.example',
+    'https://shop.example/a page',
+    'javascript:alert(1)',
+    'file:///etc/passwd',
+    'shop.example',
+    ''
+  ];
+  for (const url of invalid) {
+    const config = JSON.stringify({
+      version: 1,
+      browser: { url: 'https://shop.example' },
+      development: { url: [url] }
+    });
+    assert.throws(() => parseSites(config), /^Error: development\.url: /, url);
+  }
+  for (const url of ['[null]', '[[https://shop.example]]', '{a: b}'])
+    assert.throws(() => parseSites(`{version: 1, browser: {url: ${url}}}`), /^Error: browser\.url: /, url);
+  for (const config of ['', 'text', '{browser: {url: https://shop.example}}', '{version: 2}'])
+    assert.throws(() => parseSites(config), /version: 1/, config);
+  assert.throws(() => parseSites('broken: ['));
+  assert.throws(() => parseSites(`version: 1 #${'x'.repeat(1024 * 1024)}`), /1 MiB/);
+});
+
+test('a project without the configuration has no sites, other failures say why', async () => {
+  /** @param {string} content */
+  const file = content => ({
+    /** @param {string} path */
+    readFile: async path => {
+      assert.equal(path, 'ui-spec.config.yaml');
+      return { content };
+    }
+  });
+  /** @param {string} code */
+  const fail = code => ({
+    readFile: async () => {
+      throw Object.assign(new Error(code), { code });
+    }
+  });
+  const sites = ['http://localhost:3000'];
+  assert.deepEqual(await readSites(file(`{version: 1, development: {url: ${sites}}}`)), { sites });
+  assert.deepEqual(await readSites(fail('NOT_FOUND')), { sites: [] });
+  assert.deepEqual(await readSites(fail('DENIED')), { sites: [], error: 'DENIED' });
+  assert.match((await readSites(file('version: 2'))).error, /version: 1/);
 });
 
 test('unselected breakpoint edits keep the original widths in the prompt', () => {

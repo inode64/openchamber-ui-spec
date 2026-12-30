@@ -23,6 +23,8 @@ import validate from '../generated/validate.cjs';
 
 /** The page that holds the rules and tasks shared by the whole project. */
 export const PROJECT_PAGE = '@global';
+/** The defaults of ui-spec open, in the root of the project. */
+export const CONFIG_FILE = 'ui-spec.config.yaml';
 const defaults = { tablet: 768, desktop: 1024 };
 // The limits of ui-spec, in bytes. The schema can only count characters.
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -63,16 +65,23 @@ function fieldTasks(before, current) {
   return tasks;
 }
 
+/** @param {string} source */
+function parseYaml(source) {
+  if (bytes.encode(source).length > MAX_FILE_BYTES) throw new Error('YAML exceeds 1 MiB');
+  // UI Spec keeps plain labels like "on" and "123" as text.
+  const doc = parseDocument(source, { schema: 'failsafe', customTags: ['null'], prettyErrors: false });
+  if (doc.errors.length || doc.warnings.length) throw doc.errors[0] ?? doc.warnings[0];
+  return doc;
+}
+
 /**
  * @param {string} file
  * @param {string} source
  * @returns {Doc}
  */
 export function parseSpec(file, source) {
-  if (bytes.encode(source).length > MAX_FILE_BYTES) throw new Error('YAML exceeds 1 MiB');
-  // UI Spec keeps plain labels like "on" and "123" as text. Only these fields are integers.
-  const doc = parseDocument(source, { schema: 'failsafe', customTags: ['null'], prettyErrors: false });
-  if (doc.errors.length || doc.warnings.length) throw doc.errors[0] ?? doc.warnings[0];
+  const doc = parseYaml(source);
+  // Only these fields are integers.
   visit(doc, {
     // A key or value can be any YAML node. The code reads `.value` and checks what it gets.
     /**
@@ -147,6 +156,41 @@ export async function readProject(host, current) {
     results.push(...batch);
   }
   return results;
+}
+
+// The addresses of ui-spec open: HTTPS or this computer, without credentials. It compares the text as written, because
+// new URL() turns hosts such as 127.1 into others.
+const SITE =
+  /^(https:\/\/([\w.-]+|\[::1\])|http:\/\/(([\w.-]+\.)?localhost|127\.0\.0\.1|\[::1\]))(:\d*)?([/?#][^\s\\]*)?$/i;
+
+/**
+ * Lists the configured sites in the order of the Site menu of ui-spec open.
+ * @param {string} source
+ * @returns {string[]}
+ */
+export function parseSites(source) {
+  const config = parseYaml(source).toJS({ maxAliasCount: 0 });
+  if (config?.version !== '1') throw new Error('Expected version: 1');
+  const sites = ['browser', 'development'].flatMap(section => {
+    const urls = [config[section]?.url ?? []].flat();
+    if (urls.every(url => typeof url === 'string' && SITE.test(url) && URL.canParse(url))) return urls;
+    throw new Error(`${section}.url: use HTTPS or a local HTTP URL such as http://localhost:8080`);
+  });
+  return [...new Set(sites)];
+}
+
+/**
+ * @param {Pick<HostClient, 'readFile'>} host
+ * @returns {Promise<{ sites: string[], error?: string }>}
+ */
+export async function readSites(host) {
+  try {
+    const { content } = await host.readFile(CONFIG_FILE);
+    return { sites: parseSites(content) };
+  } catch (error) {
+    const { code, message } = /** @type {HostRequestError} */ (error);
+    return code === 'NOT_FOUND' ? { sites: [] } : { sites: [], error: message };
+  }
 }
 
 /**
